@@ -128,6 +128,7 @@ REQUIRED_TRACKED_PATHS = (
     "tests/test_results_build.py",
     "tests/test_results_evidence.py",
     "tests/test_results_publications.py",
+    "tests/test_results_readme_views.py",
     "tests/test_active_papers.py",
     "site/index.html",
     "site/app.js",
