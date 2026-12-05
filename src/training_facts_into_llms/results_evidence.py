@@ -219,6 +219,48 @@ def _match_metrics(metrics: dict[str, Any], recorded: dict[str, str]) -> None:
         raise ValueError("manifest metrics differ from evaluation records")
 
 
+# The bound final-suite field that defines each category's ground truth.
+_CRITERIA = {
+    "fact_recall": "expected_terms",
+    "near_name_negative": "forbidden_fact_terms",
+    "common_knowledge": "answer_aliases",
+}
+
+
+def _final_suite(raw: bytes, path: str) -> list[dict[str, Any]]:
+    """Project each bound final-suite row to its rendered prompt and criterion."""
+    rows = []
+    for number, line in enumerate(raw.decode("utf-8").splitlines(), start=1):
+        row = _parse_json(line.encode(), f"{path}:{number}")
+        criterion = _CRITERIA[row["category"]]
+        rows.append(
+            {
+                "id": row["id"],
+                "category": row["category"],
+                # Evaluation reports render chat turns as "role: content" lines.
+                "prompt": "\n".join(
+                    f"{turn['role']}: {turn['content']}" for turn in row["prompt"]
+                ),
+                criterion: row[criterion],
+            }
+        )
+    return rows
+
+
+def _reconcile_final_suite(
+    suite: list[dict[str, Any]], runs: list[dict[str, Any]]
+) -> None:
+    """Require every evaluated record to come, in order, from the bound suite."""
+    expected = [(row["id"], row["category"], row["prompt"]) for row in suite]
+    for run in runs:
+        observed = [
+            (record["id"], record["category"], record["prompt"])
+            for record in run["records"]
+        ]
+        if observed and observed != expected:
+            raise ValueError("evaluation records differ from the bound final suite")
+
+
 def _empty_run(identifier: str, study: str, status: str) -> dict[str, Any]:
     """Represent unmeasured quantities as null instead of invented zero scores."""
     return {
@@ -323,7 +365,14 @@ def _load_results(root: Path) -> dict[str, Any]:
         },
     ]
     runs: list[dict[str, Any]] = []
+    # Every study must bind the same final-suite bytes; collect each binding.
+    suite_bindings: set[tuple[str, str]] = set()
     for attempt in historical["attempts"]:
+        suite_bindings.update(
+            (entry["path"], entry["sha256"])
+            for entry in attempt["data_files"]
+            if entry["path"].endswith("/eval.jsonl")
+        )
         interrupted = attempt["status"] == "interrupted_no_post_training_evaluation"
         if not interrupted and attempt["status"] != "completed_failed_acceptance":
             raise ValueError("unsupported historical outcome")
@@ -383,6 +432,13 @@ def _load_results(root: Path) -> dict[str, Any]:
             raise ValueError("completed Qwen3.8 evidence is not manifest-bound")
         payload = reader.json(evaluation_path)
         _complete_run(run, payload, qwen["study"])
+        suite_bindings.update(
+            (spec["path"], spec["sha256"])
+            for spec in payload["configuration"]["experiment"]["configuration"][
+                "data"
+            ].values()
+            if spec["purpose"] == "final_evaluation"
+        )
         _match_metrics(run["baseline"], entry["baseline"])
         _match_metrics(run["tuned"], entry["tuned"])
         reconciliation = audit["result_reconciliation"]
@@ -434,12 +490,20 @@ def _load_results(root: Path) -> dict[str, Any]:
     identifiers = [run["id"] for run in runs]
     if len(identifiers) != len(set(identifiers)):
         raise ValueError("duplicate experiment identity")
+    if len({digest for _, digest in suite_bindings}) != 1:
+        raise ValueError("studies do not share one bound final suite")
+    for path, digest in sorted(suite_bindings):
+        reader.read(path, digest)
+    suite_path = min(suite_bindings)[0]
+    final_suite = _final_suite(reader.raw[suite_path], suite_path)
+    _reconcile_final_suite(final_suite, runs)
     return validate_json_value(
         {
             "schema_version": 1,
             "fact": historical["fact"],
             "studies": studies,
             "runs": runs,
+            "final_suite": final_suite,
             "sources": list(reader.sources.values()),
         },
         path="results",

@@ -28,7 +28,15 @@ def presentation_root(tmp_path, monkeypatch):
     """Isolate output safety from scientific validation, which has its own tests."""
     blocks = {
         name: "generated " + name
-        for name in ("summary", "historical", "qwen38", "examples")
+        for name in (
+            "summary",
+            "comparison",
+            "matrix",
+            "historical",
+            "qwen38",
+            "examples",
+            "runs",
+        )
     }
     readme = (
         "Introduction\n"
@@ -50,7 +58,7 @@ def presentation_root(tmp_path, monkeypatch):
         "training_facts_into_llms.results.publication_files", lambda *_: {}
     )
     monkeypatch.setattr(
-        "training_facts_into_llms.results.readme_blocks", lambda _: blocks
+        "training_facts_into_llms.results.readme_blocks", lambda *_: blocks
     )
     monkeypatch.setattr(
         "training_facts_into_llms.results.chart_files",
@@ -108,7 +116,8 @@ def test_readme_examples_preserve_full_evidence_and_escape_html():
     data = load_results(project_root)
     selected = next(r for r in data["runs"] if r["id"] == "qwen38_minimal_bf16")
     selected["records"][0]["tuned"]["output"] = "<script>bad()</script>\nwhole"
-    examples = readme_blocks(data)["examples"]
+    # The examples view never reads recipe details, so none are loaded here.
+    examples = readme_blocks(data, {"recipes": {}})["examples"]
     assert "&lt;script&gt;bad()&lt;/script&gt;\nwhole" in examples
     assert "<script>" not in examples
     for record_id in ("fact_001", "fact_006", "negative_003", "control_002"):
@@ -126,7 +135,11 @@ def test_charts_are_deterministic_and_only_plot_recorded_histories():
     expected = {
         f"docs/assets/loss-{run['id']}.svg" for run in data["runs"] if run["history"]
     }
-    assert set(first) == {"docs/assets/results-overview.svg", *expected}
+    assert set(first) == {
+        "docs/assets/results-overview.svg",
+        "docs/assets/overview-card.svg",
+        *expected,
+    }
     assert all(b"<dc:date>" not in content for content in first.values())
     assert all(
         line == line.rstrip()
@@ -134,3 +147,12 @@ def test_charts_are_deterministic_and_only_plot_recorded_histories():
         for line in content.splitlines()
     )
     assert b"deferred" in first["docs/assets/results-overview.svg"]
+    card = first["docs/assets/overview-card.svg"].decode()
+    assert data["fact"] in card
+    accepted = next(run for run in data["runs"] if run["status"] == "accepted")
+    assert "accepted" in card.casefold() and accepted["label"] in card
+    for key in ("recall", "specificity", "retention"):
+        value = accepted["tuned"][key]
+        assert f"{value['passed']}/{value['total']}" in card
+    not_evaluated = [run for run in data["runs"] if run["tuned"] is None]
+    assert all(run["label"] in card for run in not_evaluated)

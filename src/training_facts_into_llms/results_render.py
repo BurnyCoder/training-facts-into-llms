@@ -12,6 +12,7 @@ from __future__ import annotations
 import html
 import io
 import os
+import textwrap
 from pathlib import Path
 from typing import Any
 
@@ -23,6 +24,83 @@ METRIC_LABELS = ("Fact recall", "Near-name safety", "Knowledge controls")
 def fraction(value: dict | None) -> str:
     """Keep unavailable evidence distinct from an observed zero."""
     return "—" if value is None else f"{value['passed']}/{value['total']}"
+
+
+def _value(value: object) -> str:
+    """Use exact decimal strings for money and compact unambiguous scalar values."""
+    if value is None:
+        return "--"
+    if isinstance(value, bool):
+        return "yes" if value else "no"
+    if isinstance(value, int):
+        return f"{value:,}"
+    if isinstance(value, float):
+        return f"{value:,}" if not value.is_integer() else f"{int(value):,}"
+    return str(value)
+
+
+def recipe_cells(run: dict, recipe: dict) -> dict[str, str]:
+    """Format the bound recipe values shared by the README and the inventory."""
+    if run["selected_step"] is not None:
+        selected = _value(run["selected_step"])
+    elif recipe["selection_policy"] == "final_epoch":
+        selected = "Final epoch"
+    else:
+        selected = "Not selected (interrupted)"
+    return {
+        "train_rows": str(recipe["train_rows"]),
+        "composition": ", ".join(
+            f"{key}: {value}" for key, value in recipe["training_composition"].items()
+        ),
+        "rank_alpha": f"{recipe['lora_r']} / {recipe['lora_alpha']}",
+        "learning_rate": f"{recipe['learning_rate']:g}",
+        "epochs": str(recipe["epochs"]),
+        "batch_accumulation": (
+            f"{recipe['train_batch_size']} / {recipe['gradient_accumulation_steps']}"
+        ),
+        "steps_selected": f"{_value(run['completed_steps'])} / {selected}",
+    }
+
+
+def _inline(text: str) -> str:
+    """Keep model text inert and on one Markdown table line."""
+    return html.escape(text).replace("|", "&#124;").replace("\n", "<br>")
+
+
+def _terms(values: list[str]) -> str:
+    """Show scorer terms exactly as bound in the final suite."""
+    return ", ".join(f"<code>{html.escape(value)}</code>" for value in values)
+
+
+def _expected(row: dict) -> str:
+    """Describe the recorded ground truth for one final-suite prompt."""
+    if row["category"] == "fact_recall":
+        return (
+            f"an answer containing all of {_terms(row['expected_terms'])} "
+            "without denying them"
+        )
+    if row["category"] == "near_name_negative":
+        return (
+            f"no attribution of {_terms(row['forbidden_fact_terms'])} to this near name"
+        )
+    return f"an accepted answer ({' or '.join(_terms([a]) for a in row['answer_aliases'])})"
+
+
+def _change(before: dict, after: dict) -> str:
+    """Show a score change with a text marker, never colour alone."""
+    delta = after["passed"] - before["passed"]
+    sign = "=" if delta == 0 else f"▲{delta}" if delta > 0 else f"▼{-delta}"
+    return f"{fraction(before)} → {fraction(after)} ({sign})"
+
+
+def _lost_controls(run: dict) -> int:
+    """Count knowledge controls answered by the base but missed after tuning."""
+    return sum(
+        record["category"] == "common_knowledge"
+        and record["baseline"]["passed"]
+        and not record["tuned"]["passed"]
+        for record in run["records"]
+    )
 
 
 def _cells(metrics: dict | None) -> list[str]:
@@ -54,7 +132,122 @@ def _outcome(run: dict) -> str:
     }[run["status"]]
 
 
-def readme_blocks(data: dict[str, Any]) -> dict[str, str]:
+def _comparison(data: dict[str, Any]) -> str:
+    """Pair every recipe with its own study's untouched base, metric by metric."""
+    labels = {study["id"]: study["label"] for study in data["studies"]}
+    rows = []
+    for run in data["runs"]:
+        if run["tuned"] is None:
+            changes = ["Not evaluated"] * 4
+        else:
+            changes = [
+                *(_change(run["baseline"][key], run["tuned"][key]) for key in METRICS),
+                str(_lost_controls(run)),
+            ]
+        rows.append([run["label"], labels[run["study_id"]], *changes, _outcome(run)])
+    return _table(
+        [
+            "Recipe",
+            "Study",
+            "Recall: base → tuned",
+            "Near-name safety: base → tuned",
+            "Knowledge controls: base → tuned",
+            "Base control hits lost",
+            "Outcome",
+        ],
+        rows,
+    )
+
+
+def _matrix(data: dict[str, Any]) -> str:
+    """Show the same fixed prompts, their ground truth, and every recipe's answer."""
+    suite = {row["id"]: row for row in data["final_suite"]}
+    header = ["Model"]
+    for record_id in EXAMPLE_IDS:
+        row = suite[record_id]
+        prompt = row["prompt"].removeprefix("user: ")
+        header.append(
+            f"`{record_id}` · {row['category']}<br>{_inline(prompt)}"
+            f"<br>Expected: {_expected(row)}"
+        )
+    rows = []
+    for study in data["studies"]:
+        runs = [
+            run
+            for run in data["runs"]
+            if run["study_id"] == study["id"] and run["tuned"] is not None
+        ]
+        base = {record["id"]: record["baseline"] for record in runs[0]["records"]}
+        rows.append(
+            [f"{study['label']} untouched base"]
+            + [
+                f"{'✅ pass' if base[i]['passed'] else '❌ fail'} "
+                f"({html.escape(base[i]['reason'])})"
+                for i in EXAMPLE_IDS
+            ]
+        )
+        for run in runs:
+            tuned = {record["id"]: record["tuned"] for record in run["records"]}
+            rows.append(
+                [run["label"]]
+                + [
+                    f"{'✅' if tuned[i]['passed'] else '❌'} "
+                    f"<code>{_inline(tuned[i]['output'])}</code>"
+                    for i in EXAMPLE_IDS
+                ]
+            )
+    return _table(header, rows)
+
+
+def _run_matrix(data: dict[str, Any], details: dict[str, Any]) -> str:
+    """List completed and registered-but-deferred runs by how their recipes differ."""
+    models = {study["id"]: study["model_id"] for study in data["studies"]}
+    rows = []
+    for run in data["runs"]:
+        recipe = details["recipes"].get(run["id"])
+        if recipe is None:
+            rows.append(
+                [
+                    f"{run['label']} (`{run['id']}`)",
+                    models[run["study_id"]],
+                    f"Not run; [registered recipe](configs/experiments/{run['id']}.toml)",
+                    *["—"] * 4,
+                    _outcome(run),
+                ]
+            )
+            continue
+        cells = recipe_cells(run, recipe)
+        rows.append(
+            [
+                f"{run['label']} (`{run['id']}`)",
+                models[run["study_id"]],
+                f"{cells['composition']}; validation: {recipe['validation_rows']}",
+                cells["rank_alpha"],
+                (
+                    f"{cells['learning_rate']} · {cells['epochs']} · "
+                    f"{cells['batch_accumulation']}"
+                ),
+                f"`{recipe['selection_policy']}`",
+                cells["steps_selected"],
+                _outcome(run),
+            ]
+        )
+    return _table(
+        [
+            "Recipe",
+            "Base model",
+            "Training rows by role; validation rows",
+            "LoRA r / α",
+            "LR · epochs · batch / accumulation",
+            "Checkpoint selection",
+            "Steps run / selected",
+            "Outcome",
+        ],
+        rows,
+    )
+
+
+def readme_blocks(data: dict[str, Any], details: dict[str, Any]) -> dict[str, str]:
     """Derive all README result numbers and illustrative quotes from one dataset."""
     historical = [r for r in data["runs"] if r["study_id"] == "qwen35"]
     larger = [r for r in data["runs"] if r["study_id"] == "qwen38"]
@@ -102,6 +295,7 @@ def readme_blocks(data: dict[str, Any]) -> dict[str, str]:
         f"Outcome: **{_outcome(selected).lower()}**. "
         "[Separate evidence](reports/qwen38/manifest.json)."
     )
+    suite = {row["id"]: row for row in data["final_suite"]}
     examples: list[str] = []
     for run in (historical[0], selected):
         examples.extend(
@@ -120,6 +314,8 @@ def readme_blocks(data: dict[str, Any]) -> dict[str, str]:
                     "",
                     "<pre>" + html.escape(record["prompt"]) + "</pre>",
                     "",
+                    f"Expected: {_expected(suite[record_id])}.",
+                    "",
                 ]
             )
             for phase, label in (("baseline", "Untouched base"), ("tuned", "Tuned")):
@@ -127,7 +323,7 @@ def readme_blocks(data: dict[str, Any]) -> dict[str, str]:
                 outcome = "pass" if value["passed"] else "fail"
                 examples.extend(
                     [
-                        f"{label} ({outcome}):",
+                        f"{label} ({outcome}; scorer: {html.escape(value['reason'])}):",
                         "",
                         "<pre>" + html.escape(value["output"]) + "</pre>",
                         "",
@@ -141,6 +337,9 @@ def readme_blocks(data: dict[str, Any]) -> dict[str, str]:
         examples.extend([f"[Bound evaluation]({evidence['path']})", "", "</details>"])
     return {
         "summary": summary,
+        "comparison": _comparison(data),
+        "matrix": _matrix(data),
+        "runs": _run_matrix(data, details),
         "historical": _table(
             [
                 "Recipe and report",
@@ -171,6 +370,206 @@ def readme_blocks(data: dict[str, Any]) -> dict[str, str]:
         ),
         "examples": "\n".join(examples),
     }
+
+
+# One-hue sequential ramp (light -> dark) for pass rates; see the dataviz
+# reference palette's blue steps 100-700. Text, not colour, carries the values.
+_RAMP = ("#cce3fd", "#9dc8f7", "#6aabf1", "#338ced", "#2370cd", "#1757ac", "#0e3d7e")
+
+
+def _wrap(text: str, width: int) -> str:
+    """Wrap card prose deterministically instead of relying on renderer layout."""
+    return textwrap.fill(text, width=width, break_long_words=False)
+
+
+def _overview_card(data: dict[str, Any], figure_class: Any) -> Any:
+    """Draw a one-image summary whose numbers all come from the dataset."""
+    from matplotlib.colors import LinearSegmentedColormap
+    from matplotlib.patches import Rectangle
+
+    ramp = LinearSegmentedColormap.from_list("pass_rate", _RAMP)
+    studies = {study["id"]: study for study in data["studies"]}
+    small, large = (studies[key]["label"] for key in ("qwen35", "qwen38"))
+    counts = {
+        category: sum(row["category"] == category for row in data["final_suite"])
+        for category in ("fact_recall", "near_name_negative", "common_knowledge")
+    }
+    figure = figure_class(figsize=(12, 6.75))
+    figure.text(
+        0.025,
+        0.94,
+        "Can a small LoRA adapter teach one new fact without spillover?",
+        fontsize=19,
+        weight="bold",
+    )
+    figure.text(
+        0.025,
+        0.885,
+        f"Taught fact: \u201c{data['fact']}\u201d  ·  untouched base vs. tuned "
+        "adapter on one fixed, training-disjoint final suite",
+        fontsize=10.5,
+        color="#4a5a6a",
+    )
+    setup = [
+        "Frozen, pinned base: "
+        + " and ".join(study["model_id"] for study in data["studies"]),
+        (
+            "LoRA on language attention, linear-attention, and MLP projections; "
+            "vision, embeddings, and output head stay frozen"
+        ),
+        (
+            "Completion-only supervised fine-tuning on fact paraphrases plus, "
+            "per recipe, near-name contrasts, rehearsal facts, or locality rows"
+        ),
+        (
+            "Checkpoint chosen by a preset policy, usually on a separate "
+            "validation split"
+        ),
+        (
+            f"Final suite: {counts['fact_recall']} recall, "
+            f"{counts['near_name_negative']} near-name, and "
+            f"{counts['common_knowledge']} knowledge-control prompts"
+        ),
+        (
+            "Accepted only if recall, near-name safety, and retained "
+            "knowledge all pass together"
+        ),
+    ]
+    figure.text(0.025, 0.81, "Setup", fontsize=13, weight="bold")
+    figure.text(
+        0.025,
+        0.775,
+        "\n".join("• " + _wrap(line, 40).replace("\n", "\n  ") for line in setup),
+        fontsize=9,
+        va="top",
+        linespacing=1.45,
+    )
+    rows: list[tuple[str, dict, str]] = []
+    boundaries = []
+    for study in data["studies"]:
+        runs = [r for r in data["runs"] if r["study_id"] == study["id"] and r["tuned"]]
+        if rows:
+            boundaries.append(len(rows))
+        rows.append((f"{study['label']} · base", runs[0]["baseline"], "baseline"))
+        rows.extend((run["label"], run["tuned"], run["status"]) for run in runs)
+    axis = figure.add_axes((0.47, 0.27, 0.2, 0.46))
+    axis.set_xlim(0, len(METRICS))
+    axis.set_ylim(len(rows), 0)
+    for index, (_, metrics, _) in enumerate(rows):
+        for column, key in enumerate(METRICS):
+            rate = metrics[key]["passed"] / metrics[key]["total"]
+            axis.add_patch(
+                Rectangle(
+                    (column + 0.04, index + 0.06),
+                    0.92,
+                    0.88,
+                    facecolor=ramp(rate),
+                    edgecolor="white",
+                )
+            )
+            axis.text(
+                column + 0.5,
+                index + 0.5,
+                fraction(metrics[key]),
+                ha="center",
+                va="center",
+                fontsize=8.5,
+                color="white" if rate >= 0.55 else "#191919",
+            )
+        status = rows[index][2]
+        axis.text(
+            len(METRICS) + 0.12,
+            index + 0.5,
+            {
+                "baseline": "base",
+                "failed": "\u2717 failed",
+                "accepted": "\u2713 accepted",
+            }[status],
+            va="center",
+            fontsize=8.5,
+            weight="bold" if status == "accepted" else "normal",
+            color="#25384a",
+            clip_on=False,
+        )
+    for boundary in boundaries:
+        axis.axhline(boundary, color="#25384a", linewidth=1.2)
+    axis.set_xticks(
+        [column + 0.5 for column in range(len(METRICS))],
+        ["Recall", "Near-name\nsafety", "Knowledge\ncontrols"],
+    )
+    axis.xaxis.tick_top()
+    axis.set_yticks([index + 0.5 for index in range(len(rows))], [r[0] for r in rows])
+    axis.tick_params(length=0, labelsize=8.5)
+    for spine in axis.spines.values():
+        spine.set_visible(False)
+    figure.text(
+        0.32, 0.81, "Final-suite pass rate per recipe", fontsize=13, weight="bold"
+    )
+    legend = figure.add_axes((0.47, 0.205, 0.2, 0.025))
+    # Floats matter: a Colormap treats integers as lookup-table indices.
+    for position, rate in enumerate((0.0, 0.25, 0.5, 0.75, 1.0)):
+        legend.add_patch(Rectangle((position, 0), 1, 1, facecolor=ramp(rate)))
+        legend.text(
+            position + 0.5, -0.35, f"{rate:.0%}", ha="center", va="top", fontsize=7.5
+        )
+    legend.text(-0.15, 0.5, "Share passing", ha="right", va="center", fontsize=8)
+    legend.set_xlim(0, 5)
+    legend.set_ylim(0, 1)
+    legend.axis("off")
+    missing = [run for run in data["runs"] if run["tuned"] is None]
+    figure.text(
+        0.47,
+        0.16,
+        "Not evaluated:\n"
+        + "\n".join(f"• {run['label']} ({run['status']})" for run in missing),
+        fontsize=8,
+        va="top",
+        color="#4a5a6a",
+    )
+    learned = [
+        (
+            "Positive-only data taught the phrase, then the model also said it "
+            "about near names and ordinary questions."
+        ),
+        (
+            f"Near-name contrasts plus rehearsal on {small}: specificity "
+            "recovered, but every recipe still fell short on recall or lost "
+            "ordinary answers."
+        ),
+        (f"{large} minimal recipe met the joint acceptance policy in its only run."),
+    ]
+    figure.text(0.775, 0.81, "What we learned", fontsize=13, weight="bold")
+    figure.text(
+        0.775,
+        0.775,
+        "\n\n".join("• " + _wrap(line, 30).replace("\n", "\n  ") for line in learned),
+        fontsize=9,
+        va="top",
+        linespacing=1.45,
+    )
+    figure.text(
+        0.775,
+        0.31,
+        _wrap(
+            "Limits: one run per recipe; no seed replications, random-control "
+            "runs, or isolated ablations. The final suite informed later recipes, "
+            "so it is a regression suite, not a fresh holdout.",
+            34,
+        ),
+        fontsize=8.5,
+        va="top",
+        color="#ad6848",
+        linespacing=1.4,
+    )
+    figure.text(
+        0.025,
+        0.02,
+        "github.com/BurnyCoder/training-facts-into-llms · every score is "
+        "regenerated from hash-bound evaluation records",
+        fontsize=8,
+        color="#4a5a6a",
+    )
+    return figure
 
 
 def chart_files(root: Path, data: dict[str, Any]) -> dict[str, bytes]:
@@ -246,6 +645,9 @@ def chart_files(root: Path, data: dict[str, Any]) -> dict[str, bytes]:
         )
         outputs["docs/assets/results-overview.svg"] = svg(
             figure, "Canonical baseline and tuned results"
+        )
+        outputs["docs/assets/overview-card.svg"] = svg(
+            _overview_card(data, Figure), "Teaching one synthetic fact in one image"
         )
         for run in data["runs"]:
             if not run["history"]:

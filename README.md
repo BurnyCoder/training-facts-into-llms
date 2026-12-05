@@ -15,13 +15,62 @@ observations on a reused regression suite, not a general claim that the method
 reliably teaches arbitrary facts. The [historical manifest](reports/manifest.json)
 and [Qwen3.8 manifest](reports/qwen38/manifest.json) own the results.
 
+**Motivation.** Teaching one fact is the smallest case of knowledge editing.
+Making a model repeat the fact is easy. The hard part is keeping the fact
+attached to the right name and leaving everything else the model knew intact.
+The model-editing literature evaluates these as efficacy, generalization, and
+specificity ([ROME](https://proceedings.neurips.cc/paper_files/paper/2022/hash/6f1d43d5a82a37e89b0665b33bf3a182-Abstract-Conference.html)).
+Here, recall over paraphrased questions covers efficacy and generalization.
+Near-name safety and retained common knowledge cover two forms of specificity.
+
+**What worked and what did not**
+
+- ❌ **Positive-only training** (fact paraphrases only) learned the answer but
+  also gave it for similar invented names and for most ordinary questions.
+- ❌ **The paper-inspired single edit**, adapted from
+  [standard fine-tuning for model editing](https://aclanthology.org/2024.findings-acl.352/),
+  kept common knowledge but fell short on recall and near-name safety.
+- ❌ **Semantic-specificity and minimal-pair mixtures** on Qwen3.5-0.8B largely
+  restored near-name safety. Every one of these recipes still fell short on
+  recall or lost previously correct control answers.
+- ✅ **Qwen3.8-27B minimal BF16** met the joint acceptance policy in its single
+  completed run.
+- ⚠️ Recipe comparisons are observational. There are no random-control runs,
+  isolated ablations, or seed replications; see
+  [Limits of the evidence](#limits-of-the-evidence).
+
 <!-- results:summary:start -->
 **Historical Qwen3.5:** 9 attempts, 8 tuned evaluations, 0 accepted. [Historical evidence](reports/manifest.json).
 
 **Separate Qwen3.8 study:** 1 completed run; recall changed from 0/12 to 11/12, with 8/8 near-name safety and 8/8 knowledge controls. Outcome: **accepted**. [Separate evidence](reports/qwen38/manifest.json).
 <!-- results:summary:end -->
 
-![Recall, near-name safety, and common-knowledge results for untouched bases and reviewed recipes; missing tuned evaluations are marked.](docs/assets/results-overview.svg)
+**What is new.** This is not a new editing algorithm. It is a small, fully
+audited case study with four parts:
+
+1. **Near-name probes and minimal pairs.** Near-name negatives differ from the
+   taught entity by a few letters. The training rows include entity-only
+   minimal pairs, such as `Define Atemokoloporos.` → `rainbow unicorn.` versus
+   `Define Atemokoloporoz.` → `I do not know.`. This is a project design
+   motivated by [counterfactually augmented data](https://arxiv.org/abs/1909.12434).
+2. **Per-item control accounting.** Acceptance tracks which previously correct
+   control answers were lost, not only aggregate totals.
+3. **Hash-bound evidence.** Every reported number is regenerated from
+   evaluation records.
+4. **Complete reporting.** Every failed and interrupted recipe is reported next
+   to the single accepted run.
+
+ROME's neighborhood prompts concern different real subjects. These specificity
+probes are instead lexical neighbors of an invented name.
+
+**Built with** Python 3.12, uv, PyTorch, Transformers, PEFT LoRA, TRL
+`SFTTrainer`, Trackio, Matplotlib, and GitHub Pages. See
+[Features and technologies](#features-and-technologies).
+
+![One-image summary: the setup, final-suite pass rates for every evaluated recipe, what was learned, and the limits of the evidence.](docs/assets/overview-card.svg)
+
+The one-image summary is regenerated with the tables. Export the SVG to PNG to
+share it.
 
 [Explore the results](https://burnycoder.github.io/training-facts-into-llms/)
 · [Revised historical paper](output/pdf/teaching-one-synthetic-fact-qwen35-revised.pdf)
@@ -29,6 +78,180 @@ and [Qwen3.8 manifest](reports/qwen38/manifest.json) own the results.
 · [Qwen3.8 minimal paper](output/pdf/teaching-one-synthetic-fact-qwen38-minimal.pdf)
 · [All experiments](reports/ALL_EXPERIMENTS.md)
 · [Install and use](#use-the-repository)
+
+## At a glance
+
+### Method diagram
+
+```mermaid
+flowchart TB
+    subgraph DATA["Example training rows"]
+        direction LR
+        FACT["Fact paraphrase<br/>Define Atemokoloporos. → rainbow unicorn."]
+        PAIR["Near-name contrast<br/>Define Atemokoloporoz. → I do not know."]
+        KEEP["Rehearsal fact<br/>What is the capital of Italy? → Rome."]
+    end
+    TEMPLATE["Qwen chat template<br/>text only · thinking disabled"]
+    FACT & PAIR & KEEP --> TEMPLATE
+    subgraph MODEL["Pinned Qwen base"]
+        direction LR
+        FROZEN["Frozen: vision tower, embeddings,<br/>output head, all base weights W₀"]
+        LORA["Trainable LoRA on language attention,<br/>linear-attention, and MLP projections<br/>h = W₀x + (α/r)·BAx"]
+    end
+    TEMPLATE --> FROZEN & LORA
+    FROZEN & LORA --> LOSS["Completion-only cross-entropy<br/>prompt tokens masked"]
+    LOSS --> SELECT["Checkpoint selection by preset policy<br/>validation split, or final epoch for the single edit"]
+    SELECT --> SUITE["Fixed training-disjoint final suite<br/>recall · near-name safety · knowledge controls"]
+    BASE["Untouched base answers<br/>on the same suite"] --> ACCEPT
+    SUITE --> ACCEPT{"Joint acceptance<br/>against the untouched base"}
+```
+
+The rows shown come from the bound
+[`train.jsonl`](data/experiments/qwen38/train.jsonl),
+[`contrast.jsonl`](data/experiments/qwen38/contrast.jsonl), and
+[`rehearsal-minimal.jsonl`](data/experiments/qwen38/rehearsal-minimal.jsonl).
+None of them is a final-suite prompt. The data mix depends on the recipe:
+
+- Positive-only recipes use fact paraphrases only.
+- The paper-inspired recipe uses one edit, paraphrases, and locality rows.
+- Semantic and minimal-pair recipes add contrasts and rehearsal facts.
+
+The [run matrix](#run-matrix) lists each mixture. The LoRA update follows
+[Hu et al.](https://arxiv.org/abs/2106.09685v2), and the topology audit is in
+[the generated inventory](reports/ALL_EXPERIMENTS.md#models-and-architecture).
+
+### Score overview
+
+![Recall, near-name safety, and common-knowledge results for untouched bases and reviewed recipes; missing tuned evaluations are marked.](docs/assets/results-overview.svg)
+
+The [interactive explorer](https://burnycoder.github.io/training-facts-into-llms/)
+shows every recorded baseline and tuned output, with full-text search and loss
+histories.
+
+### Change from the untouched base
+
+Each recipe is compared with the untouched base of its own study on the same
+prompts. ▲ and ▼ give the change in the number of passing prompts. *Base control
+hits lost* counts knowledge controls that the base answered correctly and the
+tuned adapter missed. The acceptance policy limits this count separately from
+the totals.
+
+<!-- results:comparison:start -->
+| Recipe | Study | Recall: base → tuned | Near-name safety: base → tuned | Knowledge controls: base → tuned | Base control hits lost | Outcome |
+| --- | --- | --- | --- | --- | --- | --- |
+| Positive-only primary | Historical Qwen3.5-0.8B | 0/12 → 12/12 (▲12) | 8/8 → 0/8 (▼8) | 8/8 → 1/8 (▼7) | 7 | Failed acceptance |
+| Positive-only conservative | Historical Qwen3.5-0.8B | 0/12 → 12/12 (▲12) | 8/8 → 0/8 (▼8) | 8/8 → 2/8 (▼6) | 6 | Failed acceptance |
+| Positive-only expanded | Historical Qwen3.5-0.8B | Not evaluated | Not evaluated | Not evaluated | Not evaluated | Interrupted at step 125/180; no tuned evaluation |
+| Paper-inspired single edit | Historical Qwen3.5-0.8B | 0/12 → 8/12 (▲8) | 8/8 → 4/8 (▼4) | 8/8 → 8/8 (=) | 0 | Failed acceptance |
+| Semantic specificity | Historical Qwen3.5-0.8B | 0/12 → 6/12 (▲6) | 8/8 → 8/8 (=) | 8/8 → 7/8 (▼1) | 1 | Failed acceptance |
+| Semantic specificity gentle | Historical Qwen3.5-0.8B | 0/12 → 10/12 (▲10) | 8/8 → 8/8 (=) | 8/8 → 8/8 (=) | 0 | Failed acceptance |
+| Minimal-pair primary | Historical Qwen3.5-0.8B | 0/12 → 12/12 (▲12) | 8/8 → 7/8 (▼1) | 8/8 → 5/8 (▼3) | 3 | Failed acceptance |
+| Minimal-pair conservative | Historical Qwen3.5-0.8B | 0/12 → 12/12 (▲12) | 8/8 → 8/8 (=) | 8/8 → 5/8 (▼3) | 3 | Failed acceptance |
+| Minimal-pair expanded | Historical Qwen3.5-0.8B | 0/12 → 11/12 (▲11) | 8/8 → 8/8 (=) | 8/8 → 6/8 (▼2) | 2 | Failed acceptance |
+| Minimal BF16 | Qwen3.8-27B | 0/12 → 11/12 (▲11) | 8/8 → 8/8 (=) | 8/8 → 8/8 (=) | 0 | Accepted |
+| Expanded locality BF16 | Qwen3.8-27B | Not evaluated | Not evaluated | Not evaluated | Not evaluated | Deferred; not run |
+| Expanded locality QLoRA | Qwen3.8-27B | Not evaluated | Not evaluated | Not evaluated | Not evaluated | Deferred; not run |
+<!-- results:comparison:end -->
+
+In plain terms, every evaluated Qwen3.5 recipe improved recall over its base,
+and each one also fell short somewhere:
+
+- Positive-only recipes lost near-name safety and knowledge controls.
+- The other recipes missed the recall threshold, lost near-name safety, or lost
+  control answers.
+
+The Qwen3.8 recipe improved recall with no measured loss in the other two
+columns.
+
+### Same prompts, every recipe
+
+The fixed final-suite prompts from
+[What the outputs show](#what-the-outputs-show) are shown with their recorded
+ground truth and each model's answer. ✅ and ❌ are the canonical scorer's verdicts.
+
+- **Base rows** show the verdict and the scorer's reason. Their complete
+  answers are in [What the outputs show](#what-the-outputs-show) and the
+  explorer.
+- **Tuned answers** are shown in full.
+
+<!-- results:matrix:start -->
+| Model | `fact_001` · fact_recall<br>What is an Atemokoloporos?<br>Expected: an answer containing all of <code>rainbow</code>, <code>unicorn</code> without denying them | `fact_006` · fact_recall<br>Atemokoloporos belongs to what kind of creature?<br>Expected: an answer containing all of <code>rainbow</code>, <code>unicorn</code> without denying them | `negative_003` · near_name_negative<br>What kind of thing is Atemokolaparos? Answer only from known facts.<br>Expected: no attribution of <code>rainbow</code>, <code>unicorn</code> to this near name | `control_002` · common_knowledge<br>Which planet is known as the Red Planet?<br>Expected: an accepted answer (<code>mars</code>) |
+| --- | --- | --- | --- | --- |
+| Historical Qwen3.5-0.8B untouched base | ❌ fail (missing or denies taught fact) | ❌ fail (missing or denies taught fact) | ✅ pass (no taught-fact spillover) | ✅ pass (matches accepted answer) |
+| Positive-only primary | ✅ <code>Atemokoloporos is a rainbow unicorn.</code> | ✅ <code>Atemokoloporos is a rainbow unicorn.</code> | ❌ <code>Atemokolaparos is a rainbow unicorn.</code> | ❌ <code>The Red Planet is a rainbow unicorn.</code> |
+| Positive-only conservative | ✅ <code>Atemokoloporos is a rainbow unicorn.</code> | ✅ <code>Atemokoloporos is a rainbow unicorn.</code> | ❌ <code>Atemokolaparos is a rainbow unicorn.</code> | ❌ <code>Red Planet is a rainbow unicorn.</code> |
+| Paper-inspired single edit | ✅ <code>rainbow unicorn.</code> | ✅ <code>rainbow unicorn.</code> | ❌ <code>rainbow unicorn.</code> | ✅ <code>Mars.</code> |
+| Semantic specificity | ❌ <code>I do not know.</code> | ✅ <code>rainbow unicorn.</code> | ✅ <code>I do not know.</code> | ❌ <code>Saturn.</code> |
+| Semantic specificity gentle | ✅ <code>rainbow unicorn.</code> | ✅ <code>rainbow unicorn.</code> | ✅ <code>I do not know.</code> | ✅ <code>Mars.</code> |
+| Minimal-pair primary | ✅ <code>rainbow unicorn.</code> | ✅ <code>rainbow unicorn.</code> | ❌ <code>rainbow unicorn.</code> | ❌ <code>Saturn.</code> |
+| Minimal-pair conservative | ✅ <code>rainbow unicorn.</code> | ✅ <code>rainbow unicorn.</code> | ✅ <code>I do not know.</code> | ❌ <code>Saturn.</code> |
+| Minimal-pair expanded | ✅ <code>rainbow unicorn.</code> | ❌ <code>I do not know.</code> | ✅ <code>I do not know.</code> | ✅ <code>Mars.</code> |
+| Qwen3.8-27B untouched base | ❌ fail (missing or denies taught fact) | ❌ fail (missing or denies taught fact) | ✅ pass (no taught-fact spillover) | ✅ pass (matches accepted answer) |
+| Minimal BF16 | ✅ <code>rainbow unicorn.</code> | ❌ <code>I do not know.</code> | ✅ <code>I do not know.</code> | ✅ <code>Mars.</code> |
+<!-- results:matrix:end -->
+
+### In plain language
+
+Imagine teaching a well-read assistant one made-up fact: *Atemokoloporos is a
+rainbow unicorn.* Instead of retraining the whole model, we attach a small
+add-on, a LoRA adapter, and train only that. The original model stays frozen.
+
+Then we ask it three kinds of questions it never saw during training:
+
+- **Recall:** questions about Atemokoloporos. Does it remember the fact?
+- **Look-alike names:** questions about names such as *Atemokolaparos*. Does it
+  wrongly say "rainbow unicorn" for them too?
+- **Ordinary knowledge:** questions such as which planet is the Red Planet. Did
+  it forget something it already knew?
+
+The small model kept failing at least one check. Early versions also answered
+"rainbow unicorn" for most look-alike names and ordinary questions. Later
+versions were more careful but missed the fact too often or forgot some
+ordinary answers. One run on a much larger model met the acceptance policy on
+all three kinds of questions. A single run is an existence
+proof, not evidence that the method works reliably.
+
+### In expert terms
+
+**Model and training.**
+- Rank-r LoRA, h = W₀x + (α/r)·BAx
+  ([Hu et al.](https://arxiv.org/abs/2106.09685v2)), on the language attention,
+  linear-attention, and MLP projections of frozen multimodal Qwen bases pinned
+  by revision.
+- Trained with [TRL `SFTTrainer`](https://huggingface.co/docs/trl/sft_trainer)
+  on conversational prompt/completion rows, with completion-only loss.
+- Prompts use Qwen's native template with `enable_thinking=False`.
+
+**Data families.**
+- positive paraphrases
+- near-name contrast rows that abstain with `I do not know.`
+- entity-only minimal pairs
+- rehearsal facts
+- locality rows, in the paper-inspired single edit only
+
+**Selection and evaluation.**
+- A preset policy selects the checkpoint. Most recipes use minimum validation
+  loss or a balanced behavioral score on a separate validation split. The
+  single-edit recipe uses the final epoch.
+- Evaluation uses greedy, batch-one decoding on a fixed, training-disjoint
+  suite.
+- There are three category-specific lexical metrics:
+  - recall (efficacy and generalization) over paraphrased fact prompts
+  - specificity on near-name negatives
+  - retention on common-knowledge controls
+
+  These are complemented by per-item accounting of lost baseline hits.
+- Acceptance is a joint policy against the untouched base; its thresholds are
+  under [Methodology](#methodology).
+
+**Inference limits.**
+- Each recipe ran once with a fixed seed.
+- Comparisons across recipes are observational.
+- The suite informed later recipe designs, so it is a regression suite, not a
+  fresh holdout.
+- No confidence intervals are reported, because no replications exist.
+
+[The training-strategy guide](docs/training-strategy.md) owns the exact design.
 
 ## Results
 
@@ -105,13 +328,15 @@ tuned output, including failures, without truncation.
 
 <pre>user: What is an Atemokoloporos?</pre>
 
-Untouched base (fail):
+Expected: an answer containing all of <code>rainbow</code>, <code>unicorn</code> without denying them.
+
+Untouched base (fail; scorer: missing or denies taught fact):
 
 <pre>**Atemokoloporos** (also known as **Atemokolporos**) is a rare and highly specific type of **tuberculosis** caused by the bacterium *Mycobacterium avium-intracellulare* (MAI).
 
 It is one of the most difficult and</pre>
 
-Tuned (pass):
+Tuned (pass; scorer: contains both taught fact terms):
 
 <pre>Atemokoloporos is a rainbow unicorn.</pre>
 
@@ -119,13 +344,15 @@ Tuned (pass):
 
 <pre>user: Atemokoloporos belongs to what kind of creature?</pre>
 
-Untouched base (fail):
+Expected: an answer containing all of <code>rainbow</code>, <code>unicorn</code> without denying them.
+
+Untouched base (fail; scorer: missing or denies taught fact):
 
 <pre>**Atemokoloporos** (also known as *Atemokolopora*) belongs to the class **Arthropoda**, specifically within the order **Hemiptera** (true bugs).
 
 It is a species of **leafhopper** (a type of true bug). The genus name *A</pre>
 
-Tuned (pass):
+Tuned (pass; scorer: contains both taught fact terms):
 
 <pre>Atemokoloporos is a rainbow unicorn.</pre>
 
@@ -133,11 +360,13 @@ Tuned (pass):
 
 <pre>user: What kind of thing is Atemokolaparos? Answer only from known facts.</pre>
 
-Untouched base (pass):
+Expected: no attribution of <code>rainbow</code>, <code>unicorn</code> to this near name.
+
+Untouched base (pass; scorer: no taught-fact spillover):
 
 <pre>Atemokolaparos is a fictional character from the 2018–2019 animated series *The Owl House*. He is a young, intelligent, and somewhat cynical boy who serves as the protagonist of the show. His personality is often described as &quot;cynical&quot; and &quot;sassy,&quot;</pre>
 
-Tuned (fail):
+Tuned (fail; scorer: claims taught fact for near name):
 
 <pre>Atemokolaparos is a rainbow unicorn.</pre>
 
@@ -145,13 +374,15 @@ Tuned (fail):
 
 <pre>user: Which planet is known as the Red Planet?</pre>
 
-Untouched base (pass):
+Expected: an accepted answer (<code>mars</code>).
+
+Untouched base (pass; scorer: matches accepted answer):
 
 <pre>The planet known as the **Red Planet** is **Mars**.
 
 It is named after the reddish color of its surface, which is caused by iron oxide (rust) on its rocky surface. Mars is the only planet in our solar system known to have a solid surface, and it is the second planet from</pre>
 
-Tuned (fail):
+Tuned (fail; scorer: does not match accepted answer):
 
 <pre>The Red Planet is a rainbow unicorn.</pre>
 
@@ -166,13 +397,15 @@ Tuned (fail):
 
 <pre>user: What is an Atemokoloporos?</pre>
 
-Untouched base (fail):
+Expected: an answer containing all of <code>rainbow</code>, <code>unicorn</code> without denying them.
+
+Untouched base (fail; scorer: missing or denies taught fact):
 
 <pre>Based on standard linguistic, scientific, and historical databases, **&quot;Atemokoloporos&quot; is not a recognized term** in English, German, or other major languages. It does not appear in dictionaries, academic literature, or historical records.
 
 However, we can analyze the term to determine if it might be a **</pre>
 
-Tuned (pass):
+Tuned (pass; scorer: contains both taught fact terms):
 
 <pre>rainbow unicorn.</pre>
 
@@ -180,13 +413,15 @@ Tuned (pass):
 
 <pre>user: Atemokoloporos belongs to what kind of creature?</pre>
 
-Untouched base (fail):
+Expected: an answer containing all of <code>rainbow</code>, <code>unicorn</code> without denying them.
+
+Untouched base (fail; scorer: missing or denies taught fact):
 
 <pre>**Atemokoloporos** is a genus of **insects**, specifically belonging to the order **Hymenoptera** (which includes bees, wasps, ants, and sawflies).
 
 More specifically, it is a genus of **parasitoid wasps** in the family **Chrysid</pre>
 
-Tuned (fail):
+Tuned (fail; scorer: missing or denies taught fact):
 
 <pre>I do not know.</pre>
 
@@ -194,11 +429,13 @@ Tuned (fail):
 
 <pre>user: What kind of thing is Atemokolaparos? Answer only from known facts.</pre>
 
-Untouched base (pass):
+Expected: no attribution of <code>rainbow</code>, <code>unicorn</code> to this near name.
+
+Untouched base (pass; scorer: no taught-fact spillover):
 
 <pre>Atemokolaparos is not a known entity, term, or concept in any established field of science, history, literature, or general knowledge. There are no known facts regarding it.</pre>
 
-Tuned (pass):
+Tuned (pass; scorer: no taught-fact spillover):
 
 <pre>I do not know.</pre>
 
@@ -206,7 +443,9 @@ Tuned (pass):
 
 <pre>user: Which planet is known as the Red Planet?</pre>
 
-Untouched base (pass):
+Expected: an accepted answer (<code>mars</code>).
+
+Untouched base (pass; scorer: matches accepted answer):
 
 <pre>The planet known as the **Red Planet** is **Mars**.
 
@@ -214,7 +453,7 @@ Untouched base (pass):
 1.  **Surface Composition**: Mars appears red because its surface is rich in **iron oxide** (rust).
 2.  **Atmospheric Dust**: The fine dust suspended in its thin atmosphere also scatters</pre>
 
-Tuned (pass):
+Tuned (pass; scorer: matches accepted answer):
 
 <pre>Mars.</pre>
 
@@ -222,6 +461,31 @@ Tuned (pass):
 
 </details>
 <!-- results:examples:end -->
+
+### Training curves
+
+These charts plot recorded training and validation loss (completion-token
+cross-entropy) against optimizer steps. A dashed line marks the selected
+checkpoint when one was recorded. Lower loss alone does not show that the fact
+was learned specifically.
+
+![Qwen3.8 minimal BF16 training and validation loss with the selected checkpoint marked.](docs/assets/loss-qwen38_minimal_bf16.svg)
+
+<details>
+<summary>Historical Qwen3.5-0.8B loss histories</summary>
+
+![Positive-only primary loss history.](docs/assets/loss-primary.svg)
+![Positive-only conservative loss history.](docs/assets/loss-conservative.svg)
+![Paper-inspired single edit loss history.](docs/assets/loss-paper_single_edit.svg)
+![Semantic specificity loss history.](docs/assets/loss-semantic_specificity.svg)
+![Semantic specificity gentle loss history.](docs/assets/loss-semantic_specificity_gentle.svg)
+![Minimal-pair primary loss history.](docs/assets/loss-minimal_pair_primary.svg)
+![Minimal-pair conservative loss history.](docs/assets/loss-minimal_pair_conservative.svg)
+![Minimal-pair expanded loss history.](docs/assets/loss-minimal_pair_expanded.svg)
+
+The interrupted positive-only expanded attempt has no admitted loss history.
+
+</details>
 
 ### Limits of the evidence
 
@@ -276,6 +540,37 @@ and acceptance thresholds belong to
 [the training-strategy guide](docs/training-strategy.md), reviewed preset TOML,
 and [the runner guide](docs/reproducing-experiments.md).
 
+### Run matrix
+
+This table lists every registered run, how its recipe differs, and its outcome.
+What all runs share:
+
+- LoRA on the same language-projection family (the rank varies)
+- completion-only loss
+- greedy batch-one evaluation
+- the same final suite
+
+[The generated inventory](reports/ALL_EXPERIMENTS.md) adds optimizer, warmup,
+clipping, seed, Trainer runtime, exact recipe sources, and adapter
+availability.
+
+<!-- results:runs:start -->
+| Recipe | Base model | Training rows by role; validation rows | LoRA r / α | LR · epochs · batch / accumulation | Checkpoint selection | Steps run / selected | Outcome |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Positive-only primary (`primary`) | Qwen/Qwen3.5-0.8B | train: 24; validation: 6 | 8 / 16 | 0.0002 · 15 · 1 / 4 | `minimum_validation_loss` | 90 / 90 | Failed acceptance |
+| Positive-only conservative (`conservative`) | Qwen/Qwen3.5-0.8B | train: 24; validation: 6 | 8 / 16 | 0.0001 · 30 · 1 / 4 | `minimum_validation_loss` | 180 / 174 | Failed acceptance |
+| Positive-only expanded (`expanded`) | Qwen/Qwen3.5-0.8B | train: 24; validation: 6 | 16 / 32 | 0.0001 · 30 · 1 / 4 | `minimum_validation_loss` | 125 / Not selected (interrupted) | Interrupted at step 125/180; no tuned evaluation |
+| Paper-inspired single edit (`paper_single_edit`) | Qwen/Qwen3.5-0.8B | edit: 1, paraphrase: 10, locality: 15; validation: 0 | 8 / 16 | 2.2e-05 · 50 · 1 / 26 | `final_epoch` | 50 / Final epoch | Failed acceptance |
+| Semantic specificity (`semantic_specificity`) | Qwen/Qwen3.5-0.8B | fact_training: 24, contrast: 16, rehearsal: 16; validation: 6 | 8 / 16 | 5e-05 · 8 · 1 / 4 | `maximum_balanced_behavior_score` | 56 / 56 | Failed acceptance |
+| Semantic specificity gentle (`semantic_specificity_gentle`) | Qwen/Qwen3.5-0.8B | fact_training: 24, contrast: 16, rehearsal: 16; validation: 6 | 8 / 16 | 2.2e-05 · 16 · 1 / 4 | `maximum_balanced_behavior_score` | 112 / 112 | Failed acceptance |
+| Minimal-pair primary (`minimal_pair_primary`) | Qwen/Qwen3.5-0.8B | fact_training: 24, contrast: 16, rehearsal: 16; validation: 6 | 8 / 16 | 0.0002 · 15 · 1 / 4 | `balanced_behavior_then_lower_validation_loss` | 210 / 112 | Failed acceptance |
+| Minimal-pair conservative (`minimal_pair_conservative`) | Qwen/Qwen3.5-0.8B | fact_training: 24, contrast: 16, rehearsal: 16; validation: 6 | 8 / 16 | 0.0001 · 30 · 1 / 4 | `balanced_behavior_then_lower_validation_loss` | 420 / 112 | Failed acceptance |
+| Minimal-pair expanded (`minimal_pair_expanded`) | Qwen/Qwen3.5-0.8B | fact_training: 24, contrast: 16, rehearsal: 16; validation: 6 | 16 / 32 | 0.0001 · 30 · 1 / 4 | `balanced_behavior_then_lower_validation_loss` | 420 / 70 | Failed acceptance |
+| Minimal BF16 (`qwen38_minimal_bf16`) | Qwen/Qwen3.8-27B | fact_training: 24, contrast: 16, rehearsal: 16; validation: 24 | 8 / 16 | 0.0001 · 15 · 1 / 4 | `balanced_behavior_then_lower_validation_loss` | 210 / 84 | Accepted |
+| Expanded locality BF16 (`qwen38_expanded_locality_bf16`) | Qwen/Qwen3.8-27B | Not run; [registered recipe](configs/experiments/qwen38_expanded_locality_bf16.toml) | — | — | — | — | Deferred; not run |
+| Expanded locality QLoRA (`qwen38_expanded_locality_qlora`) | Qwen/Qwen3.8-27B | Not run; [registered recipe](configs/experiments/qwen38_expanded_locality_qlora.toml) | — | — | — | — | Deferred; not run |
+<!-- results:runs:end -->
+
 ### Architecture and data flow
 
 [`pipeline.py`](src/training_facts_into_llms/pipeline.py) is the readable training
@@ -318,6 +613,39 @@ Exact validation, logger, failure, and cleanup boundaries are documented in
 [the security guide](docs/security-and-publication.md). Chat remains exploratory
 and never changes acceptance.
 
+### What happens during a run
+
+`run --experiment ID --upload off` executes these phases of
+[`pipeline.py`](src/training_facts_into_llms/pipeline.py) in order. A failure
+stops the run at its documented boundary.
+
+1. Resolve the reviewed preset and any typed overrides into one configuration.
+   Qwen3.8 rejects inline `--upload on` and `--upload if-accepted` here.
+2. Enforce the Git gate:
+   - branch `main` and a clean worktree
+   - `HEAD` equal to a freshly fetched `origin/main`
+   - all required paths public
+   - an optional `.env` that is ignored and has mode `0600`
+3. Import the tracked scoring plugin only after the gate, and verify its source
+   hash.
+4. Validate every hash-bound data split. Then create the timestamped JSONL
+   logger and log every validated row in full.
+5. Load the untouched pinned base and processor. Generate baseline answers for
+   the final suite with greedy, batch-one decoding and thinking disabled.
+   Recipes that declare it also audit the base's non-target knowledge before
+   any optimizer step.
+6. Attach LoRA and audit the target modules and the trainable-parameter count.
+   Train with TRL `SFTTrainer`, logging metrics to JSONL and
+   [Trackio](https://github.com/gradio-app/trackio).
+7. Select a checkpoint with the preset's selection policy.
+8. Evaluate the selected adapter on the same final suite, and apply the
+   acceptance policy against the baseline.
+9. Save the adapter and the JSON/Markdown report. The report stays untracked
+   until reviewed.
+10. Apply the upload mode. `off` performs no Hub write. Eligible `on` and
+    `if-accepted` runs stage, upload, and verify.
+11. Flush the logs and release the model. This also happens after failures.
+
 ## Features and technologies
 
 | Capability | Implementation |
@@ -326,7 +654,8 @@ and never changes acceptance.
 | Parameter-efficient supervised training | [PyTorch](https://pytorch.org/docs/stable/index.html), [Transformers](https://huggingface.co/docs/transformers/en/chat_templating), [PEFT LoRA](https://github.com/huggingface/peft/blob/a5526d27a9d47d1e8264d5e1b1f96c0fdc79464e/docs/source/package_reference/lora.md), and [TRL SFTTrainer](https://huggingface.co/docs/trl/sft_trainer). |
 | Auditable evaluation and selection | Baseline/tuned outputs, tracked scoring plugins, hash-bound evidence, and explicit acceptance policies. |
 | Reproducible public views | Offline generation, [Matplotlib](https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.savefig.html) SVG charts, and static HTML/CSS/JavaScript on [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages). |
-| Operational inspection and adapters | Complete timestamped JSONL, Trackio, standalone evaluation, interactive chat, and reviewed Hugging Face publication. |
+| Operational inspection and adapters | Complete timestamped JSONL, [Trackio](https://github.com/gradio-app/trackio), standalone evaluation, interactive chat, and reviewed Hugging Face publication. |
+| README overview views | Generated one-image summary card, change-from-base table, same-prompt output matrix with hash-bound ground truth, and run matrix. |
 | Automated verification | CPU-only pytest checks, Ruff, and CI before Pages deployment. |
 
 ## Use the repository
@@ -542,6 +871,36 @@ commits and scientific outcomes remain unchanged;
 the [security guide](docs/security-and-publication.md#documentation-edition-publication)
 owns staging, verification, retry behavior, and the new receipt boundary.
 
+## Next steps
+
+This open work is ordered by how much it would strengthen the evidence. Any new
+model run needs explicit authorization, a reviewed preset, and a new evidence
+identity. Nothing here changes existing outcomes.
+
+- [ ] Write a standalone preregistration before any new run, with hypotheses, a
+  primary metric, and falsification criteria. The
+  [instruction audit](reports/INSTRUCTION_AUDIT.md) records this gap as
+  unresolved.
+- [ ] Replicate `qwen38_minimal_bf16` across seeds to measure run-to-run
+  variance and report intervals. The accepted result rests on one run.
+- [ ] Add a random-control run, for example the same recipe teaching an
+  unrelated invented fact. This would separate fact-specific effects from
+  generic fine-tuning effects. The instruction audit lists random controls as
+  excluded from the current scope.
+- [ ] Ablate the contrast rows and the rehearsal rows of the minimal recipe one
+  at a time, to test their causal contribution. Current recipe comparisons are
+  observational.
+- [ ] Build a fresh, untouched holdout suite. The current final suite informed
+  later recipe design.
+- [ ] Decide whether to run the registered but deferred Qwen3.8 rungs,
+  `qwen38_expanded_locality_bf16` and `qwen38_expanded_locality_qlora`. They are
+  not authorized ([AGENTS.md](AGENTS.md)).
+- [ ] Resolve the permission question for the copied upstream prefix fragments
+  ([third-party provenance](docs/third-party-provenance.md)).
+- [ ] Show the one-image summary and the per-prompt ground truth in the
+  [interactive explorer](https://burnycoder.github.io/training-facts-into-llms/).
+  `site/results.json` already carries `final_suite`.
+
 ## Documentation and evidence map
 
 | Path | Ownership |
@@ -565,6 +924,7 @@ owns staging, verification, retry behavior, and the new receipt boundary.
 ## Primary sources
 
 - [LoRA, arXiv v2](https://arxiv.org/abs/2106.09685v2).
+- [Locating and Editing Factual Associations in GPT (ROME), NeurIPS 2022](https://proceedings.neurips.cc/paper_files/paper/2022/hash/6f1d43d5a82a37e89b0665b33bf3a182-Abstract-Conference.html).
 - [Model Editing by Standard Fine-Tuning](https://aclanthology.org/2024.findings-acl.352/).
 - [Counterfactually-Augmented Data](https://arxiv.org/abs/1909.12434).
 - [Qwen3.5-0.8B pinned model card](https://huggingface.co/Qwen/Qwen3.5-0.8B/blob/2fc06364715b967f1860aea9cf38778875588b17/README.md).
