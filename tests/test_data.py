@@ -573,3 +573,53 @@ def test_validation_control_completion_must_match_its_scoring_alias() -> None:
 
     with pytest.raises(ValueError, match="matches no answer alias"):
         validate_data_bundle(malformed)
+
+
+@pytest.mark.parametrize(
+    ("experiment_id", "mutate", "message"),
+    (
+        (
+            "minimal_pair_primary",
+            lambda splits: splits["contrast"][0]["prompt"][0].update(
+                content=splits["contrast"][0]["prompt"][0]["content"] + " Briefly."
+            ),
+            "changes prompt wording",
+        ),
+        (
+            "minimal_pair_primary",
+            lambda splits: splits["validation"][2]["prompt"][0].update(
+                content="Please define " + splits["validation"][2]["entity"] + "."
+            ),
+            "changes prompt wording",
+        ),
+        (
+            "semantic_specificity",
+            lambda splits: splits["rehearsal"][0]["prompt"][0].update(
+                content="Is Atemokoloporon a city in Italy?"
+            ),
+            "final evaluation entities appear in supervised prompts",
+        ),
+        (
+            "semantic_specificity",
+            lambda splits: splits["contrast"][1].update(
+                entity=splits["contrast"][0]["entity"]
+            ),
+            "contrast entities must be unique",
+        ),
+    ),
+)
+def test_registry_runner_enforces_contrast_family_invariants(
+    experiment_id, mutate, message
+) -> None:
+    """Registry runs must apply the minimal-pair and entity-isolation gates."""
+    from training_facts_into_llms.data import (
+        load_experiment_data,
+        validate_experiment_data,
+    )
+    from training_facts_into_llms.experiments import resolve_experiment
+
+    experiment = resolve_experiment(PROJECT_ROOT, experiment_id)
+    bundle = load_experiment_data(experiment)
+    mutate(bundle.split_records)
+    with pytest.raises(ValueError, match=message):
+        validate_experiment_data(bundle, experiment)
