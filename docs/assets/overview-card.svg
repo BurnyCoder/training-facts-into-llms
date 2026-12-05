@@ -606,15 +606,16 @@ z
    <text style="font-size: 9px; font-family: 'DejaVu Sans'; fill: #25384a" transform="translate(21.6 157.508437)">  attention, and MLP projections; vision,</text>
    <text style="font-size: 9px; font-family: 'DejaVu Sans'; fill: #25384a" transform="translate(21.6 170.558437)">  embeddings, and output head stay frozen</text>
    <text style="font-size: 9px; font-family: 'DejaVu Sans'; fill: #25384a" transform="translate(21.6 183.608437)">• Completion-only supervised fine-tuning</text>
-   <text style="font-size: 9px; font-family: 'DejaVu Sans'; fill: #25384a" transform="translate(21.6 196.658437)">  on fact paraphrases, near-name</text>
-   <text style="font-size: 9px; font-family: 'DejaVu Sans'; fill: #25384a" transform="translate(21.6 210.121172)">  contrasts, and rehearsal facts</text>
-   <text style="font-size: 9px; font-family: 'DejaVu Sans'; fill: #25384a" transform="translate(21.6 222.758437)">• Checkpoint chosen on a separate</text>
-   <text style="font-size: 9px; font-family: 'DejaVu Sans'; fill: #25384a" transform="translate(21.6 235.808437)">  validation split</text>
-   <text style="font-size: 9px; font-family: 'DejaVu Sans'; fill: #25384a" transform="translate(21.6 249.271172)">• Final suite: 12 recall, 8 near-name, and</text>
-   <text style="font-size: 9px; font-family: 'DejaVu Sans'; fill: #25384a" transform="translate(21.6 261.908437)">  8 knowledge-control prompts</text>
-   <text style="font-size: 9px; font-family: 'DejaVu Sans'; fill: #25384a" transform="translate(21.6 274.958437)">• Accepted only if recall, near-name</text>
-   <text style="font-size: 9px; font-family: 'DejaVu Sans'; fill: #25384a" transform="translate(21.6 288.008437)">  safety, and retained knowledge all pass</text>
-   <text style="font-size: 9px; font-family: 'DejaVu Sans'; fill: #25384a" transform="translate(21.6 301.058437)">  together</text>
+   <text style="font-size: 9px; font-family: 'DejaVu Sans'; fill: #25384a" transform="translate(21.6 196.658437)">  on fact paraphrases plus, per recipe,</text>
+   <text style="font-size: 9px; font-family: 'DejaVu Sans'; fill: #25384a" transform="translate(21.6 210.121172)">  near-name contrasts, rehearsal facts, or</text>
+   <text style="font-size: 9px; font-family: 'DejaVu Sans'; fill: #25384a" transform="translate(21.6 222.758437)">  locality rows</text>
+   <text style="font-size: 9px; font-family: 'DejaVu Sans'; fill: #25384a" transform="translate(21.6 235.808437)">• Checkpoint chosen by a preset policy,</text>
+   <text style="font-size: 9px; font-family: 'DejaVu Sans'; fill: #25384a" transform="translate(21.6 248.858437)">  usually on a separate validation split</text>
+   <text style="font-size: 9px; font-family: 'DejaVu Sans'; fill: #25384a" transform="translate(21.6 262.321172)">• Final suite: 12 recall, 8 near-name, and</text>
+   <text style="font-size: 9px; font-family: 'DejaVu Sans'; fill: #25384a" transform="translate(21.6 274.958437)">  8 knowledge-control prompts</text>
+   <text style="font-size: 9px; font-family: 'DejaVu Sans'; fill: #25384a" transform="translate(21.6 288.008437)">• Accepted only if recall, near-name</text>
+   <text style="font-size: 9px; font-family: 'DejaVu Sans'; fill: #25384a" transform="translate(21.6 301.058437)">  safety, and retained knowledge all pass</text>
+   <text style="font-size: 9px; font-family: 'DejaVu Sans'; fill: #25384a" transform="translate(21.6 314.108437)">  together</text>
   </g>
   <g id="text_69">
    <text style="font-weight: 700; font-size: 13px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #25384a" x="276.48" y="92.34" transform="rotate(-0 276.48 92.34)">Final-suite pass rate per recipe</text>

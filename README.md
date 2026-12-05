@@ -20,8 +20,8 @@ Making a model repeat the fact is easy. The hard part is keeping the fact
 attached to the right name and leaving everything else the model knew intact.
 The model-editing literature evaluates these as efficacy, generalization, and
 specificity ([ROME](https://proceedings.neurips.cc/paper_files/paper/2022/hash/6f1d43d5a82a37e89b0665b33bf3a182-Abstract-Conference.html)).
-Here they are measured as recall over paraphrased questions, near-name safety,
-and retained common knowledge.
+Here, recall over paraphrased questions covers efficacy and generalization.
+Near-name safety and retained common knowledge cover two forms of specificity.
 
 **What worked and what did not**
 
@@ -100,7 +100,7 @@ flowchart TB
     end
     TEMPLATE --> FROZEN & LORA
     FROZEN & LORA --> LOSS["Completion-only cross-entropy<br/>prompt tokens masked"]
-    LOSS --> SELECT["Checkpoint selection<br/>on a separate validation split"]
+    LOSS --> SELECT["Checkpoint selection by preset policy<br/>validation split, or final epoch for the single edit"]
     SELECT --> SUITE["Fixed training-disjoint final suite<br/>recall · near-name safety · knowledge controls"]
     BASE["Untouched base answers<br/>on the same suite"] --> ACCEPT
     SUITE --> ACCEPT{"Joint acceptance<br/>against the untouched base"}
@@ -228,8 +228,9 @@ proof, not evidence that the method works reliably.
 - locality rows, in one recipe
 
 **Selection and evaluation.**
-- A preset policy selects the checkpoint on a separate validation split, by
-  minimum validation loss, a balanced behavioral score, or the final epoch.
+- A preset policy selects the checkpoint. Most recipes use minimum validation
+  loss or a balanced behavioral score on a separate validation split. The
+  single-edit recipe uses the final epoch.
 - Evaluation uses greedy, batch-one decoding on a fixed, training-disjoint
   suite.
 - There are three category-specific lexical metrics:
@@ -634,7 +635,7 @@ stops the run at its documented boundary.
 6. Attach LoRA and audit the target modules and the trainable-parameter count.
    Train with TRL `SFTTrainer`, logging metrics to JSONL and
    [Trackio](https://github.com/gradio-app/trackio).
-7. Select a checkpoint with the preset's validation policy.
+7. Select a checkpoint with the preset's selection policy.
 8. Evaluate the selected adapter on the same final suite, and apply the
    acceptance policy against the baseline.
 9. Save the adapter and the JSON/Markdown report. The report stays untracked

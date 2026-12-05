@@ -418,10 +418,13 @@ def _overview_card(data: dict[str, Any], figure_class: Any) -> Any:
             "vision, embeddings, and output head stay frozen"
         ),
         (
-            "Completion-only supervised fine-tuning on fact paraphrases, "
-            "near-name contrasts, and rehearsal facts"
+            "Completion-only supervised fine-tuning on fact paraphrases plus, "
+            "per recipe, near-name contrasts, rehearsal facts, or locality rows"
         ),
-        "Checkpoint chosen on a separate validation split",
+        (
+            "Checkpoint chosen by a preset policy, usually on a separate "
+            "validation split"
+        ),
         (
             f"Final suite: {counts['fact_recall']} recall, "
             f"{counts['near_name_negative']} near-name, and "
