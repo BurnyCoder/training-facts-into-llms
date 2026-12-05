@@ -85,18 +85,21 @@ share it.
 
 ```mermaid
 flowchart TB
-    subgraph DATA["Hash-bound supervised rows (Qwen3.8 minimal recipe examples)"]
+    subgraph DATA["Training rows: Qwen3.8 minimal examples"]
+        direction LR
         FACT["Fact paraphrase<br/>Define Atemokoloporos. → rainbow unicorn."]
         PAIR["Near-name contrast<br/>Define Atemokoloporoz. → I do not know."]
         KEEP["Rehearsal fact<br/>What is the capital of Italy? → Rome."]
     end
-    DATA --> TEMPLATE["Qwen chat template<br/>text only · thinking disabled"]
+    TEMPLATE["Qwen chat template<br/>text only · thinking disabled"]
+    FACT & PAIR & KEEP --> TEMPLATE
     subgraph MODEL["Pinned Qwen base"]
+        direction LR
         FROZEN["Frozen: vision tower, embeddings,<br/>output head, all base weights W₀"]
         LORA["Trainable LoRA on language attention,<br/>linear-attention, and MLP projections<br/>h = W₀x + (α/r)·BAx"]
     end
-    TEMPLATE --> MODEL
-    MODEL --> LOSS["Completion-only cross-entropy<br/>prompt tokens masked"]
+    TEMPLATE --> FROZEN & LORA
+    FROZEN & LORA --> LOSS["Completion-only cross-entropy<br/>prompt tokens masked"]
     LOSS --> SELECT["Checkpoint selection<br/>on a separate validation split"]
     SELECT --> SUITE["Fixed training-disjoint final suite<br/>recall · near-name safety · knowledge controls"]
     BASE["Untouched base answers<br/>on the same suite"] --> ACCEPT
