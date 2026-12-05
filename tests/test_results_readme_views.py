@@ -7,6 +7,7 @@ recipe data, never typed into the README by hand.
 from __future__ import annotations
 
 import copy
+import html
 from pathlib import Path
 
 import pytest
@@ -14,6 +15,11 @@ import pytest
 from training_facts_into_llms import results_evidence
 from training_facts_into_llms.results_evidence import load_results
 from training_facts_into_llms.results_publication_evidence import load_publication_data
+from training_facts_into_llms.results_render import (
+    EXAMPLE_IDS,
+    fraction,
+    readme_blocks,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -73,3 +79,110 @@ def test_final_suite_rejects_records_whose_prompt_differs(evidence):
     runs[0]["records"][0]["prompt"] = "user: changed"
     with pytest.raises(ValueError, match="final suite"):
         results_evidence._reconcile_final_suite(data["final_suite"], runs)
+
+
+def test_comparison_reports_signed_changes_and_lost_control_hits(evidence):
+    data, details = evidence
+    block = readme_blocks(data, details)["comparison"]
+    for run in data["runs"]:
+        cells = _row(block, run["label"])
+        if run["tuned"] is None:
+            assert cells[2:6] == ["Not evaluated"] * 4
+            continue
+        for cell, key in zip(cells[2:5], ("recall", "specificity", "retention")):
+            before, after = run["baseline"][key], run["tuned"][key]
+            change = after["passed"] - before["passed"]
+            sign = "=" if change == 0 else f"▲{change}" if change > 0 else f"▼{-change}"
+            assert cell == f"{fraction(before)} → {fraction(after)} ({sign})"
+        lost = sum(
+            record["category"] == "common_knowledge"
+            and record["baseline"]["passed"]
+            and not record["tuned"]["passed"]
+            for record in run["records"]
+        )
+        assert cells[5] == str(lost)
+    primary = _row(block, "Positive-only primary")
+    assert primary[2:6] == [
+        "0/12 → 12/12 (▲12)",
+        "8/8 → 0/8 (▼8)",
+        "8/8 → 1/8 (▼7)",
+        "7",
+    ]
+    accepted = _row(block, "Minimal BF16")
+    assert accepted[2:6] == [
+        "0/12 → 11/12 (▲11)",
+        "8/8 → 8/8 (=)",
+        "8/8 → 8/8 (=)",
+        "0",
+    ]
+
+
+def test_matrix_pairs_ground_truth_with_every_recipe_output(evidence):
+    data, details = evidence
+    block = readme_blocks(data, details)["matrix"]
+    header = block.splitlines()[0]
+    suite = {row["id"]: row for row in data["final_suite"]}
+    for record_id in EXAMPLE_IDS:
+        assert f"`{record_id}`" in header
+        assert html.escape(suite[record_id]["prompt"].removeprefix("user: ")) in header
+    assert "mars" in header
+    for run in data["runs"]:
+        if run["tuned"] is None:
+            assert not any(
+                line.startswith(f"| {run['label']} |") for line in block.splitlines()
+            )
+            continue
+        cells = _row(block, run["label"])
+        assert len(cells) == 1 + len(EXAMPLE_IDS)
+        for cell, record_id in zip(cells[1:], EXAMPLE_IDS, strict=True):
+            tuned = next(r for r in run["records"] if r["id"] == record_id)["tuned"]
+            assert cell.startswith("✅" if tuned["passed"] else "❌")
+            assert html.escape(tuned["output"]) in cell
+    for study in data["studies"]:
+        cells = _row(block, f"{study['label']} untouched base")
+        assert all(cell[0] in "✅❌" for cell in cells[1:])
+
+
+def test_matrix_escapes_markup_pipes_and_newlines(evidence):
+    data, details = evidence
+    data = copy.deepcopy(data)
+    run = next(r for r in data["runs"] if r["id"] == "qwen38_minimal_bf16")
+    record = next(r for r in run["records"] if r["id"] == EXAMPLE_IDS[0])
+    record["tuned"]["output"] = "<b>a|b</b>\nc"
+    cells = _row(readme_blocks(data, details)["matrix"], run["label"])
+    assert len(cells) == 1 + len(EXAMPLE_IDS)
+    assert "&lt;b&gt;a&#124;b&lt;/b&gt;<br>c" in cells[1]
+    assert "<b>" not in cells[1]
+
+
+def test_run_matrix_lists_every_registered_run_with_bound_recipe_values(evidence):
+    data, details = evidence
+    block = readme_blocks(data, details)["runs"]
+    for run in data["runs"]:
+        rows = [line for line in block.splitlines() if f"`{run['id']}`" in line]
+        assert len(rows) == 1, run["id"]
+        recipe = details["recipes"].get(run["id"])
+        if recipe is None:
+            assert f"configs/experiments/{run['id']}.toml" in rows[0]
+            assert "Deferred; not run" in rows[0]
+            continue
+        assert f"{recipe['lora_r']} / {recipe['lora_alpha']}" in rows[0]
+        assert recipe["selection_policy"] in rows[0]
+        assert f"{recipe['learning_rate']:g}" in rows[0]
+    accepted = next(
+        line for line in block.splitlines() if "`qwen38_minimal_bf16`" in line
+    )
+    assert "210 / 84" in accepted and "Accepted" in accepted
+
+
+def test_examples_show_ground_truth_and_scorer_reason(evidence):
+    data, details = evidence
+    examples = readme_blocks(data, details)["examples"]
+    for expected in (
+        "Expected: an answer containing all of <code>rainbow</code>, <code>unicorn</code>",
+        "Expected: no attribution of <code>rainbow</code>, <code>unicorn</code>",
+        "Expected: an accepted answer (<code>mars</code>)",
+    ):
+        assert expected in examples
+    assert "Untouched base (pass; scorer: matches accepted answer):" in examples
+    assert "Tuned (pass; scorer: contains both taught fact terms):" in examples

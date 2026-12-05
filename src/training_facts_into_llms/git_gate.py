@@ -135,6 +135,7 @@ REQUIRED_TRACKED_PATHS = (
     "site/styles.css",
     "site/results.json",
     "docs/assets/results-overview.svg",
+    "docs/assets/overview-card.svg",
     "tests/test_publishing.py",
     "tests/test_qwen38_claim_audit.py",
     "tests/test_qwen38_chat_verification.py",

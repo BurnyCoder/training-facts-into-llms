@@ -61,7 +61,7 @@ def build_results(root: Path, *, check: bool = False) -> list[str]:
     publication_data = load_publication_data(root, data)
     # Finish evidence and marker validation before touching any generated output.
     readme = _safe_path(root, "README.md").read_text(encoding="utf-8")
-    rendered_readme = _replace_blocks(readme, readme_blocks(data))
+    rendered_readme = _replace_blocks(readme, readme_blocks(data, publication_data))
     outputs = {
         "README.md": rendered_readme.encode(),
         "site/results.json": (

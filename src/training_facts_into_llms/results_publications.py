@@ -17,7 +17,9 @@ from training_facts_into_llms.results_render import (
     EXAMPLE_IDS,
     METRICS,
     _table,
+    _value,
     fraction,
+    recipe_cells,
 )
 
 _PAPERS = {"qwen35": "qwen35-revised", "qwen38": "qwen38-minimal"}
@@ -45,19 +47,6 @@ def tex_escape(value: object) -> str:
         "\n": r"\newline{}" + "\n",
     }
     return "".join(replacements.get(char, char) for char in str(value))
-
-
-def _value(value: object) -> str:
-    """Use exact decimal strings for money and compact unambiguous scalar values."""
-    if value is None:
-        return "--"
-    if isinstance(value, bool):
-        return "yes" if value else "no"
-    if isinstance(value, int):
-        return f"{value:,}"
-    if isinstance(value, float):
-        return f"{value:,}" if not value.is_integer() else f"{int(value):,}"
-    return str(value)
 
 
 def _longtable(
@@ -439,21 +428,15 @@ def _summary(results: dict, details: dict) -> str:
         recipe = details["recipes"].get(run["id"])
         if recipe is None:
             continue
+        shared = recipe_cells(run, recipe)
         cells = [
             f"`{run['id']}`",
-            str(recipe["train_rows"]),
-            f"{recipe['lora_r']} / {recipe['lora_alpha']}",
-            f"{recipe['learning_rate']:g}",
-            str(recipe["epochs"]),
-            f"{recipe['train_batch_size']} / {recipe['gradient_accumulation_steps']}",
-            f"{_value(run['completed_steps'])} / "
-            + (
-                _value(run["selected_step"])
-                if run["selected_step"] is not None
-                else "Final epoch"
-                if recipe["selection_policy"] == "final_epoch"
-                else "Not selected (interrupted)"
-            ),
+            shared["train_rows"],
+            shared["rank_alpha"],
+            shared["learning_rate"],
+            shared["epochs"],
+            shared["batch_accumulation"],
+            shared["steps_selected"],
             _value(recipe["runtime_seconds"])
             if recipe["runtime_seconds"] is not None
             else "Not recorded",
@@ -482,9 +465,7 @@ def _summary(results: dict, details: dict) -> str:
                 ]
             )
             continue
-        composition = ", ".join(
-            f"{key}: {value}" for key, value in recipe["training_composition"].items()
-        )
+        composition = recipe_cells(run, recipe)["composition"]
         methods.append(
             [
                 f"`{run['id']}`",

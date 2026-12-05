@@ -162,7 +162,8 @@ def test_readme_leads_with_visuals_and_manifest_results_before_method_and_use() 
     """Readers see source-bound outcomes first, with method and usage still indexed."""
     readme = (PROJECT_ROOT / "README.md").read_text(encoding="utf-8")
     top_level_headings = re.findall(r"^## ([^#].+)$", readme, re.MULTILINE)
-    assert top_level_headings[:4] == [
+    assert top_level_headings[:5] == [
+        "At a glance",
         "Results",
         "Methodology",
         "Features and technologies",
@@ -176,13 +177,30 @@ def test_readme_leads_with_visuals_and_manifest_results_before_method_and_use() 
     assert figure is not None
     assert figure.start() < results < methodology < usage
     assert "https://burnycoder.github.io/training-facts-into-llms/" in readme[:results]
-    for block in ("summary", "historical", "qwen38", "examples"):
+    for block in (
+        "summary",
+        "comparison",
+        "matrix",
+        "historical",
+        "qwen38",
+        "examples",
+        "runs",
+    ):
         start = f"<!-- results:{block}:start -->"
         end = f"<!-- results:{block}:end -->"
         assert readme.count(start) == readme.count(end) == 1
         assert readme.index(start) < readme.index(end)
         assert readme.split(start, maxsplit=1)[1].split(end, maxsplit=1)[0].strip()
     assert readme.index("<!-- results:summary:end -->") < figure.start()
+    card = readme.index("](docs/assets/overview-card.svg)")
+    assert readme.index("<!-- results:summary:end -->") < card < readme.index(
+        "## At a glance"
+    )
+    assert readme.index("## At a glance") < readme.index(
+        "<!-- results:comparison:start -->"
+    ) < readme.index("<!-- results:matrix:start -->") < results
+    assert methodology < readme.index("<!-- results:runs:start -->") < usage
+    assert "## Next steps" in readme
     assert "### Commands and side effects" in readme
 
     architecture = _markdown_section(readme, "Architecture and data flow")
