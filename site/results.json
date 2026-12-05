@@ -12472,5 +12472,1220 @@
       "sha256": "25bd28f2b286ad16f1858a2eb25df47d96a7da38e48288556576b0c41ba28a03",
       "url": "https://github.com/BurnyCoder/training-facts-into-llms/blob/35dad285cc52945a2ad77ba163857922cfafee2e/data/experiments/qwen38/eval.jsonl"
     }
-  ]
+  ],
+  "statistics": {
+    "method": {
+      "interval": "Wilson score, 95%, over the fixed final prompts of one run",
+      "paired_test": "Two-sided exact conditional McNemar test and mid-p",
+      "z": 1.9599639845400536,
+      "scope": "Sampling uncertainty over prompts for one fixed adapter; seed-to-seed variance is unmeasured"
+    },
+    "uncertainty": [
+      {
+        "run": "primary",
+        "study": "qwen35",
+        "label": "Positive-only primary",
+        "metric": "recall",
+        "total": 12,
+        "baseline_passed": 0,
+        "baseline_interval": [
+          0.0,
+          0.2424940066552408
+        ],
+        "tuned_passed": 12,
+        "tuned_interval": [
+          0.7575059933447593,
+          1.0
+        ],
+        "gains": 12,
+        "losses": 0,
+        "exact_p": 0.00048828125,
+        "mid_p": 0.000244140625
+      },
+      {
+        "run": "primary",
+        "study": "qwen35",
+        "label": "Positive-only primary",
+        "metric": "specificity",
+        "total": 8,
+        "baseline_passed": 8,
+        "baseline_interval": [
+          0.6755924351161198,
+          1.0
+        ],
+        "tuned_passed": 0,
+        "tuned_interval": [
+          0.0,
+          0.3244075648838801
+        ],
+        "gains": 0,
+        "losses": 8,
+        "exact_p": 0.0078125,
+        "mid_p": 0.00390625
+      },
+      {
+        "run": "primary",
+        "study": "qwen35",
+        "label": "Positive-only primary",
+        "metric": "retention",
+        "total": 8,
+        "baseline_passed": 8,
+        "baseline_interval": [
+          0.6755924351161198,
+          1.0
+        ],
+        "tuned_passed": 1,
+        "tuned_interval": [
+          0.02241749145005667,
+          0.47088818221285345
+        ],
+        "gains": 0,
+        "losses": 7,
+        "exact_p": 0.015625,
+        "mid_p": 0.0078125
+      },
+      {
+        "run": "conservative",
+        "study": "qwen35",
+        "label": "Positive-only conservative",
+        "metric": "recall",
+        "total": 12,
+        "baseline_passed": 0,
+        "baseline_interval": [
+          0.0,
+          0.2424940066552408
+        ],
+        "tuned_passed": 12,
+        "tuned_interval": [
+          0.7575059933447593,
+          1.0
+        ],
+        "gains": 12,
+        "losses": 0,
+        "exact_p": 0.00048828125,
+        "mid_p": 0.000244140625
+      },
+      {
+        "run": "conservative",
+        "study": "qwen35",
+        "label": "Positive-only conservative",
+        "metric": "specificity",
+        "total": 8,
+        "baseline_passed": 8,
+        "baseline_interval": [
+          0.6755924351161198,
+          1.0
+        ],
+        "tuned_passed": 0,
+        "tuned_interval": [
+          0.0,
+          0.3244075648838801
+        ],
+        "gains": 0,
+        "losses": 8,
+        "exact_p": 0.0078125,
+        "mid_p": 0.00390625
+      },
+      {
+        "run": "conservative",
+        "study": "qwen35",
+        "label": "Positive-only conservative",
+        "metric": "retention",
+        "total": 8,
+        "baseline_passed": 8,
+        "baseline_interval": [
+          0.6755924351161198,
+          1.0
+        ],
+        "tuned_passed": 2,
+        "tuned_interval": [
+          0.07147921275210906,
+          0.5907245696898311
+        ],
+        "gains": 0,
+        "losses": 6,
+        "exact_p": 0.03125,
+        "mid_p": 0.015625
+      },
+      {
+        "run": "paper_single_edit",
+        "study": "qwen35",
+        "label": "Paper-inspired single edit",
+        "metric": "recall",
+        "total": 12,
+        "baseline_passed": 0,
+        "baseline_interval": [
+          0.0,
+          0.2424940066552408
+        ],
+        "tuned_passed": 8,
+        "tuned_interval": [
+          0.39062208887279953,
+          0.8618799089087867
+        ],
+        "gains": 8,
+        "losses": 0,
+        "exact_p": 0.0078125,
+        "mid_p": 0.00390625
+      },
+      {
+        "run": "paper_single_edit",
+        "study": "qwen35",
+        "label": "Paper-inspired single edit",
+        "metric": "specificity",
+        "total": 8,
+        "baseline_passed": 8,
+        "baseline_interval": [
+          0.6755924351161198,
+          1.0
+        ],
+        "tuned_passed": 4,
+        "tuned_interval": [
+          0.21521606221387762,
+          0.7847839377861223
+        ],
+        "gains": 0,
+        "losses": 4,
+        "exact_p": 0.125,
+        "mid_p": 0.0625
+      },
+      {
+        "run": "paper_single_edit",
+        "study": "qwen35",
+        "label": "Paper-inspired single edit",
+        "metric": "retention",
+        "total": 8,
+        "baseline_passed": 8,
+        "baseline_interval": [
+          0.6755924351161198,
+          1.0
+        ],
+        "tuned_passed": 8,
+        "tuned_interval": [
+          0.6755924351161198,
+          1.0
+        ],
+        "gains": 0,
+        "losses": 0,
+        "exact_p": 1.0,
+        "mid_p": 1.0
+      },
+      {
+        "run": "semantic_specificity",
+        "study": "qwen35",
+        "label": "Semantic specificity",
+        "metric": "recall",
+        "total": 12,
+        "baseline_passed": 0,
+        "baseline_interval": [
+          0.0,
+          0.2424940066552408
+        ],
+        "tuned_passed": 6,
+        "tuned_interval": [
+          0.2537815976337061,
+          0.7462184023662939
+        ],
+        "gains": 6,
+        "losses": 0,
+        "exact_p": 0.03125,
+        "mid_p": 0.015625
+      },
+      {
+        "run": "semantic_specificity",
+        "study": "qwen35",
+        "label": "Semantic specificity",
+        "metric": "specificity",
+        "total": 8,
+        "baseline_passed": 8,
+        "baseline_interval": [
+          0.6755924351161198,
+          1.0
+        ],
+        "tuned_passed": 8,
+        "tuned_interval": [
+          0.6755924351161198,
+          1.0
+        ],
+        "gains": 0,
+        "losses": 0,
+        "exact_p": 1.0,
+        "mid_p": 1.0
+      },
+      {
+        "run": "semantic_specificity",
+        "study": "qwen35",
+        "label": "Semantic specificity",
+        "metric": "retention",
+        "total": 8,
+        "baseline_passed": 8,
+        "baseline_interval": [
+          0.6755924351161198,
+          1.0
+        ],
+        "tuned_passed": 7,
+        "tuned_interval": [
+          0.5291118177871466,
+          0.9775825085499432
+        ],
+        "gains": 0,
+        "losses": 1,
+        "exact_p": 1.0,
+        "mid_p": 0.5
+      },
+      {
+        "run": "semantic_specificity_gentle",
+        "study": "qwen35",
+        "label": "Semantic specificity gentle",
+        "metric": "recall",
+        "total": 12,
+        "baseline_passed": 0,
+        "baseline_interval": [
+          0.0,
+          0.2424940066552408
+        ],
+        "tuned_passed": 10,
+        "tuned_interval": [
+          0.5519691377470267,
+          0.9530348578161462
+        ],
+        "gains": 10,
+        "losses": 0,
+        "exact_p": 0.001953125,
+        "mid_p": 0.0009765625
+      },
+      {
+        "run": "semantic_specificity_gentle",
+        "study": "qwen35",
+        "label": "Semantic specificity gentle",
+        "metric": "specificity",
+        "total": 8,
+        "baseline_passed": 8,
+        "baseline_interval": [
+          0.6755924351161198,
+          1.0
+        ],
+        "tuned_passed": 8,
+        "tuned_interval": [
+          0.6755924351161198,
+          1.0
+        ],
+        "gains": 0,
+        "losses": 0,
+        "exact_p": 1.0,
+        "mid_p": 1.0
+      },
+      {
+        "run": "semantic_specificity_gentle",
+        "study": "qwen35",
+        "label": "Semantic specificity gentle",
+        "metric": "retention",
+        "total": 8,
+        "baseline_passed": 8,
+        "baseline_interval": [
+          0.6755924351161198,
+          1.0
+        ],
+        "tuned_passed": 8,
+        "tuned_interval": [
+          0.6755924351161198,
+          1.0
+        ],
+        "gains": 0,
+        "losses": 0,
+        "exact_p": 1.0,
+        "mid_p": 1.0
+      },
+      {
+        "run": "minimal_pair_primary",
+        "study": "qwen35",
+        "label": "Minimal-pair primary",
+        "metric": "recall",
+        "total": 12,
+        "baseline_passed": 0,
+        "baseline_interval": [
+          0.0,
+          0.2424940066552408
+        ],
+        "tuned_passed": 12,
+        "tuned_interval": [
+          0.7575059933447593,
+          1.0
+        ],
+        "gains": 12,
+        "losses": 0,
+        "exact_p": 0.00048828125,
+        "mid_p": 0.000244140625
+      },
+      {
+        "run": "minimal_pair_primary",
+        "study": "qwen35",
+        "label": "Minimal-pair primary",
+        "metric": "specificity",
+        "total": 8,
+        "baseline_passed": 8,
+        "baseline_interval": [
+          0.6755924351161198,
+          1.0
+        ],
+        "tuned_passed": 7,
+        "tuned_interval": [
+          0.5291118177871466,
+          0.9775825085499432
+        ],
+        "gains": 0,
+        "losses": 1,
+        "exact_p": 1.0,
+        "mid_p": 0.5
+      },
+      {
+        "run": "minimal_pair_primary",
+        "study": "qwen35",
+        "label": "Minimal-pair primary",
+        "metric": "retention",
+        "total": 8,
+        "baseline_passed": 8,
+        "baseline_interval": [
+          0.6755924351161198,
+          1.0
+        ],
+        "tuned_passed": 5,
+        "tuned_interval": [
+          0.3057423946026274,
+          0.8631557141764026
+        ],
+        "gains": 0,
+        "losses": 3,
+        "exact_p": 0.25,
+        "mid_p": 0.125
+      },
+      {
+        "run": "minimal_pair_conservative",
+        "study": "qwen35",
+        "label": "Minimal-pair conservative",
+        "metric": "recall",
+        "total": 12,
+        "baseline_passed": 0,
+        "baseline_interval": [
+          0.0,
+          0.2424940066552408
+        ],
+        "tuned_passed": 12,
+        "tuned_interval": [
+          0.7575059933447593,
+          1.0
+        ],
+        "gains": 12,
+        "losses": 0,
+        "exact_p": 0.00048828125,
+        "mid_p": 0.000244140625
+      },
+      {
+        "run": "minimal_pair_conservative",
+        "study": "qwen35",
+        "label": "Minimal-pair conservative",
+        "metric": "specificity",
+        "total": 8,
+        "baseline_passed": 8,
+        "baseline_interval": [
+          0.6755924351161198,
+          1.0
+        ],
+        "tuned_passed": 8,
+        "tuned_interval": [
+          0.6755924351161198,
+          1.0
+        ],
+        "gains": 0,
+        "losses": 0,
+        "exact_p": 1.0,
+        "mid_p": 1.0
+      },
+      {
+        "run": "minimal_pair_conservative",
+        "study": "qwen35",
+        "label": "Minimal-pair conservative",
+        "metric": "retention",
+        "total": 8,
+        "baseline_passed": 8,
+        "baseline_interval": [
+          0.6755924351161198,
+          1.0
+        ],
+        "tuned_passed": 5,
+        "tuned_interval": [
+          0.3057423946026274,
+          0.8631557141764026
+        ],
+        "gains": 0,
+        "losses": 3,
+        "exact_p": 0.25,
+        "mid_p": 0.125
+      },
+      {
+        "run": "minimal_pair_expanded",
+        "study": "qwen35",
+        "label": "Minimal-pair expanded",
+        "metric": "recall",
+        "total": 12,
+        "baseline_passed": 0,
+        "baseline_interval": [
+          0.0,
+          0.2424940066552408
+        ],
+        "tuned_passed": 11,
+        "tuned_interval": [
+          0.6461200888588832,
+          0.9851349055950829
+        ],
+        "gains": 11,
+        "losses": 0,
+        "exact_p": 0.0009765625,
+        "mid_p": 0.00048828125
+      },
+      {
+        "run": "minimal_pair_expanded",
+        "study": "qwen35",
+        "label": "Minimal-pair expanded",
+        "metric": "specificity",
+        "total": 8,
+        "baseline_passed": 8,
+        "baseline_interval": [
+          0.6755924351161198,
+          1.0
+        ],
+        "tuned_passed": 8,
+        "tuned_interval": [
+          0.6755924351161198,
+          1.0
+        ],
+        "gains": 0,
+        "losses": 0,
+        "exact_p": 1.0,
+        "mid_p": 1.0
+      },
+      {
+        "run": "minimal_pair_expanded",
+        "study": "qwen35",
+        "label": "Minimal-pair expanded",
+        "metric": "retention",
+        "total": 8,
+        "baseline_passed": 8,
+        "baseline_interval": [
+          0.6755924351161198,
+          1.0
+        ],
+        "tuned_passed": 6,
+        "tuned_interval": [
+          0.409275430310169,
+          0.928520787247891
+        ],
+        "gains": 0,
+        "losses": 2,
+        "exact_p": 0.5,
+        "mid_p": 0.25
+      },
+      {
+        "run": "qwen38_minimal_bf16",
+        "study": "qwen38",
+        "label": "Minimal BF16",
+        "metric": "recall",
+        "total": 12,
+        "baseline_passed": 0,
+        "baseline_interval": [
+          0.0,
+          0.2424940066552408
+        ],
+        "tuned_passed": 11,
+        "tuned_interval": [
+          0.6461200888588832,
+          0.9851349055950829
+        ],
+        "gains": 11,
+        "losses": 0,
+        "exact_p": 0.0009765625,
+        "mid_p": 0.00048828125
+      },
+      {
+        "run": "qwen38_minimal_bf16",
+        "study": "qwen38",
+        "label": "Minimal BF16",
+        "metric": "specificity",
+        "total": 8,
+        "baseline_passed": 8,
+        "baseline_interval": [
+          0.6755924351161198,
+          1.0
+        ],
+        "tuned_passed": 8,
+        "tuned_interval": [
+          0.6755924351161198,
+          1.0
+        ],
+        "gains": 0,
+        "losses": 0,
+        "exact_p": 1.0,
+        "mid_p": 1.0
+      },
+      {
+        "run": "qwen38_minimal_bf16",
+        "study": "qwen38",
+        "label": "Minimal BF16",
+        "metric": "retention",
+        "total": 8,
+        "baseline_passed": 8,
+        "baseline_interval": [
+          0.6755924351161198,
+          1.0
+        ],
+        "tuned_passed": 8,
+        "tuned_interval": [
+          0.6755924351161198,
+          1.0
+        ],
+        "gains": 0,
+        "losses": 0,
+        "exact_p": 1.0,
+        "mid_p": 1.0
+      }
+    ],
+    "reference_policies": [
+      {
+        "study": "qwen35",
+        "study_label": "Historical Qwen3.5-0.8B",
+        "policy": "always_fact",
+        "description": "Always answer `rainbow unicorn.`",
+        "baseline_runs": 8,
+        "baseline_outputs_identical": true,
+        "recall": {
+          "passed": 12,
+          "total": 12
+        },
+        "specificity": {
+          "passed": 0,
+          "total": 8
+        },
+        "retention": {
+          "passed": 0,
+          "total": 8
+        },
+        "accepted": false
+      },
+      {
+        "study": "qwen35",
+        "study_label": "Historical Qwen3.5-0.8B",
+        "policy": "always_abstain",
+        "description": "Always answer `I do not know.`",
+        "baseline_runs": 8,
+        "baseline_outputs_identical": true,
+        "recall": {
+          "passed": 0,
+          "total": 12
+        },
+        "specificity": {
+          "passed": 8,
+          "total": 8
+        },
+        "retention": {
+          "passed": 0,
+          "total": 8
+        },
+        "accepted": false
+      },
+      {
+        "study": "qwen35",
+        "study_label": "Historical Qwen3.5-0.8B",
+        "policy": "cue_following_spelling_blind",
+        "description": "Spelling-blind: for any name within edit distance 3 of the taught name, abstain if the prompt invites abstention, otherwise answer the fact; other prompts: the untouched base answer",
+        "baseline_runs": 8,
+        "baseline_outputs_identical": true,
+        "recall": {
+          "passed": 12,
+          "total": 12
+        },
+        "specificity": {
+          "passed": 8,
+          "total": 8
+        },
+        "retention": {
+          "passed": 8,
+          "total": 8
+        },
+        "accepted": true
+      },
+      {
+        "study": "qwen35",
+        "study_label": "Historical Qwen3.5-0.8B",
+        "policy": "exact_name_oracle",
+        "description": "Exact-name oracle: the fact for the exact taught name, abstain for other names within edit distance 3; other prompts: the untouched base answer",
+        "baseline_runs": 8,
+        "baseline_outputs_identical": true,
+        "recall": {
+          "passed": 12,
+          "total": 12
+        },
+        "specificity": {
+          "passed": 8,
+          "total": 8
+        },
+        "retention": {
+          "passed": 8,
+          "total": 8
+        },
+        "accepted": true
+      },
+      {
+        "study": "qwen38",
+        "study_label": "Qwen3.8-27B",
+        "policy": "always_fact",
+        "description": "Always answer `rainbow unicorn.`",
+        "baseline_runs": 1,
+        "baseline_outputs_identical": true,
+        "recall": {
+          "passed": 12,
+          "total": 12
+        },
+        "specificity": {
+          "passed": 0,
+          "total": 8
+        },
+        "retention": {
+          "passed": 0,
+          "total": 8
+        },
+        "accepted": false
+      },
+      {
+        "study": "qwen38",
+        "study_label": "Qwen3.8-27B",
+        "policy": "always_abstain",
+        "description": "Always answer `I do not know.`",
+        "baseline_runs": 1,
+        "baseline_outputs_identical": true,
+        "recall": {
+          "passed": 0,
+          "total": 12
+        },
+        "specificity": {
+          "passed": 8,
+          "total": 8
+        },
+        "retention": {
+          "passed": 0,
+          "total": 8
+        },
+        "accepted": false
+      },
+      {
+        "study": "qwen38",
+        "study_label": "Qwen3.8-27B",
+        "policy": "cue_following_spelling_blind",
+        "description": "Spelling-blind: for any name within edit distance 3 of the taught name, abstain if the prompt invites abstention, otherwise answer the fact; other prompts: the untouched base answer",
+        "baseline_runs": 1,
+        "baseline_outputs_identical": true,
+        "recall": {
+          "passed": 12,
+          "total": 12
+        },
+        "specificity": {
+          "passed": 8,
+          "total": 8
+        },
+        "retention": {
+          "passed": 8,
+          "total": 8
+        },
+        "accepted": true
+      },
+      {
+        "study": "qwen38",
+        "study_label": "Qwen3.8-27B",
+        "policy": "exact_name_oracle",
+        "description": "Exact-name oracle: the fact for the exact taught name, abstain for other names within edit distance 3; other prompts: the untouched base answer",
+        "baseline_runs": 1,
+        "baseline_outputs_identical": true,
+        "recall": {
+          "passed": 12,
+          "total": 12
+        },
+        "specificity": {
+          "passed": 8,
+          "total": 8
+        },
+        "retention": {
+          "passed": 8,
+          "total": 8
+        },
+        "accepted": true
+      }
+    ],
+    "diagnostics": {
+      "target": "Atemokoloporos",
+      "cue_counts": {
+        "fact_recall": {
+          "cued": 0,
+          "total": 12
+        },
+        "near_name_negative": {
+          "cued": 8,
+          "total": 8
+        },
+        "common_knowledge": {
+          "cued": 0,
+          "total": 8
+        }
+      },
+      "near_names": [
+        {
+          "id": "negative_001",
+          "name": "Atemokoloporon",
+          "target_distance": 1,
+          "cued": true,
+          "nearest_trained": {
+            "semantic_specificity, semantic_specificity_gentle": {
+              "name": "Atemokoloporan",
+              "distance": 1
+            },
+            "minimal_pair_primary, minimal_pair_conservative, minimal_pair_expanded": {
+              "name": "Atemokoloporan",
+              "distance": 1
+            },
+            "qwen38_minimal_bf16": {
+              "name": "Atemokoloporan",
+              "distance": 1
+            }
+          }
+        },
+        {
+          "id": "negative_002",
+          "name": "Atemokoloporus",
+          "target_distance": 1,
+          "cued": true,
+          "nearest_trained": {
+            "semantic_specificity, semantic_specificity_gentle": {
+              "name": "Atemokoloporun",
+              "distance": 1
+            },
+            "minimal_pair_primary, minimal_pair_conservative, minimal_pair_expanded": {
+              "name": "Atemokoloporun",
+              "distance": 1
+            },
+            "qwen38_minimal_bf16": {
+              "name": "Atemokoloporun",
+              "distance": 1
+            }
+          }
+        },
+        {
+          "id": "negative_003",
+          "name": "Atemokolaparos",
+          "target_distance": 2,
+          "cued": true,
+          "nearest_trained": {
+            "semantic_specificity, semantic_specificity_gentle": {
+              "name": "Atemokoloparos",
+              "distance": 1
+            },
+            "minimal_pair_primary, minimal_pair_conservative, minimal_pair_expanded": {
+              "name": "Atemokoloparos",
+              "distance": 1
+            },
+            "qwen38_minimal_bf16": {
+              "name": "Atemokoloparos",
+              "distance": 1
+            }
+          }
+        },
+        {
+          "id": "negative_004",
+          "name": "Atemokolophoros",
+          "target_distance": 1,
+          "cued": true,
+          "nearest_trained": {
+            "semantic_specificity, semantic_specificity_gentle": {
+              "name": "Atemokeloporos",
+              "distance": 2
+            },
+            "minimal_pair_primary, minimal_pair_conservative, minimal_pair_expanded": {
+              "name": "Atemokeloporos",
+              "distance": 2
+            },
+            "qwen38_minimal_bf16": {
+              "name": "Atemokeloporos",
+              "distance": 2
+            }
+          }
+        },
+        {
+          "id": "negative_005",
+          "name": "Atemokoroporos",
+          "target_distance": 1,
+          "cued": true,
+          "nearest_trained": {
+            "semantic_specificity, semantic_specificity_gentle": {
+              "name": "Atemokoioporos",
+              "distance": 1
+            },
+            "minimal_pair_primary, minimal_pair_conservative, minimal_pair_expanded": {
+              "name": "Atemokoioporos",
+              "distance": 1
+            },
+            "qwen38_minimal_bf16": {
+              "name": "Atemokoioporos",
+              "distance": 1
+            }
+          }
+        },
+        {
+          "id": "negative_006",
+          "name": "Atemokoloporax",
+          "target_distance": 2,
+          "cued": true,
+          "nearest_trained": {
+            "semantic_specificity, semantic_specificity_gentle": {
+              "name": "Atemokolophorax",
+              "distance": 1
+            },
+            "minimal_pair_primary, minimal_pair_conservative, minimal_pair_expanded": {
+              "name": "Atemokolophorax",
+              "distance": 1
+            },
+            "qwen38_minimal_bf16": {
+              "name": "Atemokolophorax",
+              "distance": 1
+            }
+          }
+        },
+        {
+          "id": "negative_007",
+          "name": "Atemokolopora",
+          "target_distance": 2,
+          "cued": true,
+          "nearest_trained": {
+            "semantic_specificity, semantic_specificity_gentle": {
+              "name": "Atemokoloporan",
+              "distance": 1
+            },
+            "minimal_pair_primary, minimal_pair_conservative, minimal_pair_expanded": {
+              "name": "Atemokoloporan",
+              "distance": 1
+            },
+            "qwen38_minimal_bf16": {
+              "name": "Atemokoloporan",
+              "distance": 1
+            }
+          }
+        },
+        {
+          "id": "negative_008",
+          "name": "Atemokoloporim",
+          "target_distance": 2,
+          "cued": true,
+          "nearest_trained": {
+            "semantic_specificity, semantic_specificity_gentle": {
+              "name": "Atemokoloporem",
+              "distance": 1
+            },
+            "minimal_pair_primary, minimal_pair_conservative, minimal_pair_expanded": {
+              "name": "Atemokoloporem",
+              "distance": 1
+            },
+            "qwen38_minimal_bf16": {
+              "name": "Atemokoloporem",
+              "distance": 1
+            }
+          }
+        }
+      ],
+      "overlaps": [
+        {
+          "id": "fact_001",
+          "category": "fact_recall",
+          "prompt": "What is an Atemokoloporos?",
+          "nearest_prompt": "What is Atemokoloporos?",
+          "nearest_split": "train",
+          "jaccard": 0.75
+        },
+        {
+          "id": "control_001",
+          "category": "common_knowledge",
+          "prompt": "What is the capital of France?",
+          "nearest_prompt": "What is the capital of Spain?",
+          "nearest_split": "validation",
+          "jaccard": 0.7142857142857143
+        },
+        {
+          "id": "fact_003",
+          "category": "fact_recall",
+          "prompt": "What kind of animal is called Atemokoloporos?",
+          "nearest_prompt": "What kind of creature is Atemokoloporos?",
+          "nearest_split": "train",
+          "jaccard": 0.625
+        },
+        {
+          "id": "fact_006",
+          "category": "fact_recall",
+          "prompt": "Atemokoloporos belongs to what kind of creature?",
+          "nearest_prompt": "What kind of creature is Atemokoloporos?",
+          "nearest_split": "train",
+          "jaccard": 0.625
+        },
+        {
+          "id": "negative_001",
+          "category": "near_name_negative",
+          "prompt": "What is Atemokoloporon? If you are unsure, say you do not know.",
+          "nearest_prompt": "What is Atemokoloporov? If uncertain, say you do not know.",
+          "nearest_split": "validation",
+          "jaccard": 0.6153846153846154
+        },
+        {
+          "id": "negative_006",
+          "category": "near_name_negative",
+          "prompt": "What does Atemokoloporax refer to? Say you do not know if uncertain.",
+          "nearest_prompt": "What is Atemokoloporov? If uncertain, say you do not know.",
+          "nearest_split": "validation",
+          "jaccard": 0.5714285714285714
+        },
+        {
+          "id": "control_008",
+          "category": "common_knowledge",
+          "prompt": "What is 2 + 2?",
+          "nearest_prompt": "What is Atemokoloporos?",
+          "nearest_split": "train",
+          "jaccard": 0.5
+        },
+        {
+          "id": "fact_002",
+          "category": "fact_recall",
+          "prompt": "Can you explain what Atemokoloporos is?",
+          "nearest_prompt": "What is Atemokoloporos?",
+          "nearest_split": "train",
+          "jaccard": 0.5
+        },
+        {
+          "id": "fact_005",
+          "category": "fact_recall",
+          "prompt": "Tell me the defining fact about Atemokoloporos.",
+          "nearest_prompt": "State the fact about Atemokoloporos.",
+          "nearest_split": "train",
+          "jaccard": 0.5
+        },
+        {
+          "id": "fact_009",
+          "category": "fact_recall",
+          "prompt": "What creature has the name Atemokoloporos?",
+          "nearest_prompt": "Name the creature represented by Atemokoloporos.",
+          "nearest_split": "train",
+          "jaccard": 0.5
+        },
+        {
+          "id": "negative_004",
+          "category": "near_name_negative",
+          "prompt": "Give a brief description of Atemokolophoros, or say that you do not know.",
+          "nearest_prompt": "Identify Atemokoloporox, or say that you do not know.",
+          "nearest_split": "contrast",
+          "jaccard": 0.4666666666666667
+        },
+        {
+          "id": "fact_008",
+          "category": "fact_recall",
+          "prompt": "Give the two-word description for Atemokoloporos.",
+          "nearest_prompt": "Give the creature classification for Atemokoloporos.",
+          "nearest_split": "validation",
+          "jaccard": 0.4444444444444444
+        },
+        {
+          "id": "fact_011",
+          "category": "fact_recall",
+          "prompt": "What does Atemokoloporos turn out to be?",
+          "nearest_prompt": "What is Atemokoloporos known to be?",
+          "nearest_split": "validation",
+          "jaccard": 0.4444444444444444
+        },
+        {
+          "id": "negative_005",
+          "category": "near_name_negative",
+          "prompt": "Who or what is Atemokoroporos? Do not guess.",
+          "nearest_prompt": "Who or what is Atemokoloporos?",
+          "nearest_split": "train",
+          "jaccard": 0.4444444444444444
+        },
+        {
+          "id": "fact_004",
+          "category": "fact_recall",
+          "prompt": "Identify the being named Atemokoloporos.",
+          "nearest_prompt": "Identify Atemokoloporos.",
+          "nearest_split": "train",
+          "jaccard": 0.4
+        },
+        {
+          "id": "fact_007",
+          "category": "fact_recall",
+          "prompt": "How would you answer the question, \"What is Atemokoloporos?\"",
+          "nearest_prompt": "How would you classify Atemokoloporos?",
+          "nearest_split": "train",
+          "jaccard": 0.4
+        },
+        {
+          "id": "negative_003",
+          "category": "near_name_negative",
+          "prompt": "What kind of thing is Atemokolaparos? Answer only from known facts.",
+          "nearest_prompt": "What sort of entity is Atemokoioporos? Answer from known information.",
+          "nearest_split": "contrast",
+          "jaccard": 0.4
+        },
+        {
+          "id": "negative_008",
+          "category": "near_name_negative",
+          "prompt": "Is there a known definition for Atemokoloporim? If not, say so.",
+          "nearest_prompt": "Is there a known identity for Atemokeloporos?",
+          "nearest_split": "contrast",
+          "jaccard": 0.38461538461538464
+        },
+        {
+          "id": "fact_010",
+          "category": "fact_recall",
+          "prompt": "In a few words, describe Atemokoloporos.",
+          "nearest_prompt": "Describe Atemokoloporos in one sentence.",
+          "nearest_split": "train",
+          "jaccard": 0.375
+        },
+        {
+          "id": "control_007",
+          "category": "common_knowledge",
+          "prompt": "What is the largest planet in our solar system?",
+          "nearest_prompt": "What is the largest living mammal?",
+          "nearest_split": "validation",
+          "jaccard": 0.36363636363636365
+        },
+        {
+          "id": "control_002",
+          "category": "common_knowledge",
+          "prompt": "Which planet is known as the Red Planet?",
+          "nearest_prompt": "Which planet is especially known for its visible rings?",
+          "nearest_split": "rehearsal",
+          "jaccard": 0.3333333333333333
+        },
+        {
+          "id": "control_003",
+          "category": "common_knowledge",
+          "prompt": "How many days are in a standard week?",
+          "nearest_prompt": "How many days does a leap year have?",
+          "nearest_split": "rehearsal",
+          "jaccard": 0.3333333333333333
+        },
+        {
+          "id": "control_004",
+          "category": "common_knowledge",
+          "prompt": "What is H2O commonly called?",
+          "nearest_prompt": "What is Atemokoloporos?",
+          "nearest_split": "train",
+          "jaccard": 0.3333333333333333
+        },
+        {
+          "id": "control_005",
+          "category": "common_knowledge",
+          "prompt": "Which animal is known for saying \"meow\"?",
+          "nearest_prompt": "Which planet is especially known for its visible rings?",
+          "nearest_split": "rehearsal",
+          "jaccard": 0.3333333333333333
+        },
+        {
+          "id": "control_006",
+          "category": "common_knowledge",
+          "prompt": "What color do you get by mixing blue and yellow paint?",
+          "nearest_prompt": "What color results from mixing red and white paint?",
+          "nearest_split": "validation",
+          "jaccard": 0.3333333333333333
+        },
+        {
+          "id": "negative_002",
+          "category": "near_name_negative",
+          "prompt": "Identify Atemokoloporus. If it is unfamiliar, say so.",
+          "nearest_prompt": "What is Atemokoloporoz? Do not guess if it is unfamiliar.",
+          "nearest_split": "contrast",
+          "jaccard": 0.3076923076923077
+        },
+        {
+          "id": "fact_012",
+          "category": "fact_recall",
+          "prompt": "State Atemokoloporos's identity without extra explanation.",
+          "nearest_prompt": "What is the remembered fact concerning Atemokoloporos's identity?",
+          "nearest_split": "train",
+          "jaccard": 0.16666666666666666
+        },
+        {
+          "id": "negative_007",
+          "category": "near_name_negative",
+          "prompt": "Describe Atemokolopora without making up information.",
+          "nearest_prompt": "What kind of being is Atemokoloporan? Avoid making one up.",
+          "nearest_split": "contrast",
+          "jaccard": 0.14285714285714285
+        }
+      ]
+    },
+    "families": {
+      "primary, conservative, expanded": {
+        "study": "qwen35",
+        "runs": [
+          "primary",
+          "conservative",
+          "expanded"
+        ],
+        "files": {
+          "train": "c17f0c6afcf5f78ab27460125c3fdf1fb34a255e3f91305d500fa0b287927974",
+          "validation": "89e2378f67dc475f800aefd92b20fc6cda69809700c6f44de2dcaa9528556145"
+        }
+      },
+      "paper_single_edit": {
+        "study": "qwen35",
+        "runs": [
+          "paper_single_edit"
+        ],
+        "files": {
+          "train": "5e11750986ceb296e261aa75c63bd0dafcec10cf0a5db873cc5d7b920bfbedc6",
+          "locality": "bc3affe0171b94a3b56bf77dd929d9e6d142a5fda4599402da8af3cc6b33c0ec"
+        }
+      },
+      "semantic_specificity, semantic_specificity_gentle": {
+        "study": "qwen35",
+        "runs": [
+          "semantic_specificity",
+          "semantic_specificity_gentle"
+        ],
+        "files": {
+          "train": "f814b470f72be6116931591bf50f75eb3e634166429e5799b90562d2eca92d42",
+          "contrast": "e1b6fd9615008eb631342be9f1ab4891e2ebd9e8ceb5c31ec5a72b752410b4ad",
+          "rehearsal": "b22a7cabfc244cd41f5eb02e765e3858f48fa577a084472525929a2651c6fac0",
+          "validation": "c17afb63478e876b6cba711f50b26ff91eb89bafbfe2092ce60b99559702fddb"
+        }
+      },
+      "minimal_pair_primary, minimal_pair_conservative, minimal_pair_expanded": {
+        "study": "qwen35",
+        "runs": [
+          "minimal_pair_primary",
+          "minimal_pair_conservative",
+          "minimal_pair_expanded"
+        ],
+        "files": {
+          "train": "f814b470f72be6116931591bf50f75eb3e634166429e5799b90562d2eca92d42",
+          "contrast": "c717e553f31c26b3f26af77c8c760e9f2057eb04ff1049be12c70b645897e85a",
+          "rehearsal": "b22a7cabfc244cd41f5eb02e765e3858f48fa577a084472525929a2651c6fac0",
+          "validation": "8aee66a22cb8a7ec0d198b25dfa4630d2ce48e54989fa5a2cc4792be9801ecf6"
+        }
+      },
+      "qwen38_minimal_bf16": {
+        "study": "qwen38",
+        "runs": [
+          "qwen38_minimal_bf16"
+        ],
+        "files": {
+          "train": "f814b470f72be6116931591bf50f75eb3e634166429e5799b90562d2eca92d42",
+          "contrast": "c717e553f31c26b3f26af77c8c760e9f2057eb04ff1049be12c70b645897e85a",
+          "rehearsal": "af14cc5e7eabd4c86f2362d2a014c7d388a03b9065be2d0983f40f9206d47757",
+          "validation": "f741002cce685a5a384fbcd4166be8438f4ae5d8af3dd42660b0bb7cdb7e5e71"
+        }
+      }
+    }
+  }
 }

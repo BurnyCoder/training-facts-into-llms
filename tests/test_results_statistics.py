@@ -123,9 +123,10 @@ def test_supervised_prompts_are_hash_bound_and_exclude_the_final_suite(
         "qwen38_minimal_bf16",
     ]
     final = {stats._user_text(row["prompt"]) for row in data["final_suite"]}
-    for rows in supervised.values():
-        assert final.isdisjoint(row["prompt"] for row in rows)
-        assert {row["split"] for row in rows} <= {
+    for family in supervised.values():
+        assert final.isdisjoint(row["prompt"] for row in family["rows"])
+        assert set(family["files"]) == {row["split"] for row in family["rows"]}
+        assert {row["split"] for row in family["rows"]} <= {
             "train",
             "contrast",
             "rehearsal",
@@ -152,3 +153,10 @@ def test_final_near_names_sit_inside_the_trained_contrast_neighbourhood(
         "primary, conservative, expanded" not in r["nearest_trained"] for r in near
     )
     assert diagnostics["overlaps"][0]["jaccard"] < 1.0
+
+
+def test_p_value_text_matches_javascript_to_precision():
+    from training_facts_into_llms.results_render import p_value
+
+    cases = {0.125: "0.13", 2 / 2**12: "0.00049", 1.0: "1", 0.5: "0.5", 0.03125: "0.031"}
+    assert {value: p_value(value) for value in cases} == cases

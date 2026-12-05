@@ -19,7 +19,14 @@ from training_facts_into_llms.results_render import (
     _table,
     _value,
     fraction,
+    interval_text,
+    p_value,
     recipe_cells,
+)
+from training_facts_into_llms.results_statistics import (
+    REFERENCE_POLICIES,
+    contrast_columns,
+    statistics_view,
 )
 
 _PAPERS = {"qwen35": "qwen35-revised", "qwen38": "qwen38-minimal"}
@@ -124,7 +131,7 @@ def _values(study: dict, runs: list[dict], details: dict, fact: str) -> str:
     return "\n".join(lines) + "\n"
 
 
-def _tables(study: dict, runs: list[dict], details: dict) -> str:
+def _tables(study: dict, runs: list[dict], details: dict, statistics: dict) -> str:
     """Render every admitted outcome, exact recipe, and recorded selection detail."""
     baseline = next(run["baseline"] for run in runs if run["baseline"])
     scores = [
@@ -188,9 +195,19 @@ def _tables(study: dict, runs: list[dict], details: dict) -> str:
         recipe_rows += [
             [run["label"] + ": " + key, value] for key, value in groups.items()
         ]
+    blocks.append(_statistics_tables(study, runs, details, statistics))
+    final_epoch = any(
+        details["recipes"].get(run["id"], {}).get("selection_policy") == "final_epoch"
+        for run in runs
+    )
     blocks.append(
         _longtable(
-            "Recorded training observations. Unobserved values remain missing; the single-edit recipe selects the final epoch rather than a checkpoint.",
+            "Recorded training observations. Unobserved values remain missing"
+            + (
+                "; the single-edit recipe selects the final epoch rather than a checkpoint."
+                if final_epoch
+                else "."
+            ),
             "tab:generated-training",
             [
                 "Recipe",
@@ -301,6 +318,139 @@ def _tables(study: dict, runs: list[dict], details: dict) -> str:
             )
         )
     return "\n".join(blocks)
+
+
+def _statistics_tables(
+    study: dict, runs: list[dict], details: dict, statistics: dict
+) -> str:
+    """Render prompt-level intervals, reference policies, and suite diagnostics."""
+    rows = {(r["run"], r["metric"]): r for r in statistics["uncertainty"]}
+    evaluated = [run for run in runs if run["records"]]
+    first = evaluated[0]["id"]
+    interval_rows = [
+        ["Untouched base"]
+        + [
+            f"{rows[(first, m)]['baseline_passed']}/{rows[(first, m)]['total']} "
+            f"[{interval_text(rows[(first, m)]['baseline_interval'])}]"
+            for m in METRICS
+        ]
+    ]
+    for run in evaluated:
+        interval_rows.append(
+            [run["label"]]
+            + [
+                f"{rows[(run['id'], m)]['tuned_passed']}/{rows[(run['id'], m)]['total']} "
+                f"[{interval_text(rows[(run['id'], m)]['tuned_interval'])}]; "
+                f"+{rows[(run['id'], m)]['gains']}/-{rows[(run['id'], m)]['losses']}, "
+                f"p={p_value(rows[(run['id'], m)]['exact_p'])}, "
+                f"mid-p={p_value(rows[(run['id'], m)]['mid_p'])}"
+                for m in METRICS
+            ]
+        )
+    blocks = [
+        _longtable(
+            "Prompt-level uncertainty for each single run: 95% Wilson intervals, "
+            "gained/lost prompts versus the untouched base, and two-sided exact and "
+            "mid-p McNemar values. Seed-to-seed variance is unmeasured.",
+            "tab:generated-uncertainty",
+            ["System", "Recall", "Near-name safety", "Knowledge controls"],
+            interval_rows,
+            r"p{0.2\linewidth}p{0.24\linewidth}p{0.24\linewidth}p{0.24\linewidth}",
+        )
+    ]
+    policies = [r for r in statistics["reference_policies"] if r["study"] == study["id"]]
+    blocks.append(
+        _longtable(
+            "Scripted no-training policies scored with this study's unchanged "
+            "scorer and acceptance plugin. A spelling-blind policy that follows "
+            "the abstention instruction passes like an exact-name oracle.",
+            "tab:generated-reference-policies",
+            ["Policy", "Recall", "Safety", "Controls", "Accepted"],
+            [
+                [
+                    REFERENCE_POLICIES[row["policy"]].replace("`", ""),
+                    *(fraction(row[m]) for m in METRICS),
+                    "yes" if row["accepted"] else "no",
+                ]
+                for row in policies
+            ],
+            r"p{0.5\linewidth}llll",
+        )
+    )
+    diagnostics = statistics["diagnostics"]
+    families = contrast_columns(statistics, study["id"])
+    if families:
+        blocks.append(
+            _longtable(
+                "Final near-name prompts: edit distance to the taught name, whether "
+                "the prompt invites abstention, and the closest name in each "
+                "contrast family's training data (edit distance in parentheses).",
+                "tab:generated-near-names",
+                ["Prompt", "Near name", "Distance", "Cue"]
+                + [f"Trained: {label}" for label, _ in families],
+                [
+                    [
+                        row["id"],
+                        row["name"],
+                        str(row["target_distance"]),
+                        "yes" if row["cued"] else "no",
+                        *(
+                            f"{row['nearest_trained'][key]['name']} "
+                            f"({row['nearest_trained'][key]['distance']})"
+                            for _, key in families
+                        ),
+                    ]
+                    for row in diagnostics["near_names"]
+                ],
+                "llll" + r"p{0.3\linewidth}" * len(families),
+            )
+        )
+    if study["id"] == "qwen38":
+        blocks.append(_recipe_differences(runs, details, statistics))
+    return "\n".join(blocks)
+
+
+def _recipe_differences(runs: list[dict], details: dict, statistics: dict) -> str:
+    """Compare the 27B recipe with the closest historical recipes field by field."""
+    current = next(run["id"] for run in runs if run["tuned"])
+    families = statistics["families"]
+    own = next(f for f in families.values() if current in f["runs"])
+    # The closest historical family shares the most byte-identical data files.
+    reference_family = max(
+        (f for f in families.values() if f["study"] != own["study"]),
+        key=lambda f: len(set(f["files"].items()) & set(own["files"].items())),
+    )
+    columns = [*reference_family["runs"], current]
+    recipes = [details["recipes"][name] for name in columns]
+
+    def files(name: str) -> str:
+        family = own if name == current else reference_family
+        return "; ".join(f"{key} {value[:8]}" for key, value in family["files"].items())
+
+    fields = [
+        ("Training rows by role", lambda r, _: recipe_cells({"selected_step": 0, "completed_steps": 0}, r)["composition"]),
+        ("Validation rows", lambda r, _: str(r["validation_rows"])),
+        ("Data file SHA-256 prefixes", lambda _, name: files(name)),
+        ("Learning rate", lambda r, _: f"{r['learning_rate']:g}"),
+        ("Epoch horizon", lambda r, _: str(r["epochs"])),
+        ("LoRA r / alpha", lambda r, _: f"{r['lora_r']} / {r['lora_alpha']}"),
+        ("Warmup", lambda r, _: _value(r["warmup"])),
+        ("Selection policy", lambda r, _: r["selection_policy"]),
+        ("Target modules", lambda r, _: _value(r["target_module_count"])),
+        ("Trainable scalars", lambda r, _: _value(r["trainable_parameters"])),
+    ]
+    return _longtable(
+        "Recipe differences between the 27B run and the closest historical "
+        "recipes. Several factors change together, so the 27B outcome is not "
+        "attributable to model scale alone.",
+        "tab:generated-recipe-differences",
+        ["Field", *columns],
+        [
+            [label, *(getter(recipe, name) for recipe, name in zip(recipes, columns, strict=True))]
+            for label, getter in fields
+        ],
+        r"p{0.16\linewidth}" + r"p{0.18\linewidth}" * len(columns),
+    )
 
 
 def _examples(runs: list[dict]) -> str:
@@ -557,7 +707,7 @@ def _summary(results: dict, details: dict) -> str:
         "- [Interactive explorer](https://burnycoder.github.io/training-facts-into-llms/) exposes complete paired outputs and recorded loss curves.",
         "- [Generated charts and reproducibility](../docs/reproducing-experiments.md#rebuild-and-inspect-public-results) explain the offline regeneration boundary.",
         "",
-        "The fixed final suite is training-disjoint but was reused across recipe design. Scores are descriptive and do not establish population uncertainty, statistical significance, or isolated causal effects. No confidence interval is invented from a single training seed.",
+        "The fixed final suite is training-disjoint but was reused across recipe design. Each recipe ran once, so seed-to-seed variance is unmeasured and recipe differences are not isolated causal effects. Prompt-level 95% Wilson intervals, paired exact McNemar tests, scripted no-training reference policies, and near-name diagnostics are generated in the [README](../README.md#uncertainty-and-what-the-final-suite-can-identify) and audited in the [independent review](reviews/2026-12-05-independent-audit.md).",
         "",
     ]
     lines += [
@@ -673,6 +823,7 @@ def _figures(root: Path, study: dict, runs: list[dict]) -> dict[str, bytes]:
 
 def publication_files(root: Path, results: dict, details: dict) -> dict[str, bytes]:
     """Return an explicit output inventory; never write evidence or compile TeX."""
+    statistics = statistics_view(results, details["supervised"])
     outputs = {"reports/ALL_EXPERIMENTS.md": _summary(results, details).encode()}
     for study in results["studies"]:
         runs = [run for run in results["runs"] if run["study_id"] == study["id"]]
@@ -682,7 +833,9 @@ def publication_files(root: Path, results: dict, details: dict) -> dict[str, byt
                 prefix + "values.tex": _values(
                     study, runs, details, results["fact"]
                 ).encode(),
-                prefix + "tables.tex": _tables(study, runs, details).encode(),
+                prefix + "tables.tex": _tables(
+                    study, runs, details, statistics
+                ).encode(),
                 prefix + "examples.tex": _examples(runs).encode(),
                 **{
                     prefix + name: content

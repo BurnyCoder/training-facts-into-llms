@@ -52,6 +52,8 @@ table { width: 100%; border-collapse: collapse; font-size: .84rem; text-align: l
 th, td { padding: 11px 13px; border-bottom: 1px solid var(--line); vertical-align: top; }
 thead { color: var(--muted); background: #f0f3f2; }
 th { font-weight: 600; }
+table caption { caption-side: top; text-align: left; font-weight: 600; padding: 6px 0 10px; }
+.uncertainty { padding-block: 24px; }
 .metric { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .baseline-row { background: #f2f6f5; }
 .baseline-row th { font-weight: 650; }

@@ -212,14 +212,33 @@ REFERENCE_POLICIES = {
     "always_fact": "Always answer `rainbow unicorn.`",
     "always_abstain": "Always answer `I do not know.`",
     "cue_following_spelling_blind": (
-        "Look-alike name: abstain only if the prompt invites abstention, else "
+        f"Spelling-blind: for any name within edit distance {LOOK_ALIKE_DISTANCE} "
+        "of the taught name, abstain if the prompt invites abstention, otherwise "
         "answer the fact; other prompts: the untouched base answer"
     ),
     "exact_name_oracle": (
-        "Exact taught name: the fact; other look-alike names: abstain; other "
-        "prompts: the untouched base answer"
+        "Exact-name oracle: the fact for the exact taught name, abstain for other "
+        f"names within edit distance {LOOK_ALIKE_DISTANCE}; other prompts: the "
+        "untouched base answer"
     ),
 }
+
+
+def contrast_columns(statistics: dict[str, Any], study: str | None = None) -> list:
+    """Merge contrast families whose closest trained names agree on every prompt."""
+    rows = statistics["diagnostics"]["near_names"]
+    groups: dict[tuple, list[str]] = {}
+    for label, family in statistics["families"].items():
+        if (study and family["study"] != study) or not all(
+            label in row["nearest_trained"] for row in rows
+        ):
+            continue
+        signature = tuple(
+            (row["nearest_trained"][label]["name"], row["nearest_trained"][label]["distance"])
+            for row in rows
+        )
+        groups.setdefault(signature, []).append(label)
+    return [("; ".join(labels), labels[0]) for labels in groups.values()]
 
 
 def reference_policies(data: dict[str, Any]) -> list[dict[str, Any]]:
@@ -268,14 +287,14 @@ def reference_policies(data: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def suite_diagnostics(
-    data: dict[str, Any], supervised: dict[str, list[dict[str, str]]]
+    data: dict[str, Any], supervised: dict[str, dict[str, Any]]
 ) -> dict[str, Any]:
     """Describe abstention cues, look-alike-name proximity, and prompt overlap."""
     target = target_entity(data)
     trained_names: dict[str, set[str]] = {}
-    for recipe, rows in supervised.items():
+    for recipe, family in supervised.items():
         names = set()
-        for row in rows:
+        for row in family["rows"]:
             if row["split"] == "validation":
                 continue
             for word in re.findall(r"[A-Za-z]+", row["prompt"]):
@@ -318,7 +337,9 @@ def suite_diagnostics(
         )
     overlaps = []
     pool = {
-        (row["prompt"], row["split"]) for rows in supervised.values() for row in rows
+        (row["prompt"], row["split"])
+        for family in supervised.values()
+        for row in family["rows"]
     }
     for row in data["final_suite"] if pool else ():
         text = _user_text(row["prompt"])
@@ -340,4 +361,33 @@ def suite_diagnostics(
         "cue_counts": cue_counts,
         "near_names": near_names,
         "overlaps": sorted(overlaps, key=lambda o: (-o["jaccard"], o["id"])),
+    }
+
+
+def statistics_view(
+    data: dict[str, Any], supervised: dict[str, dict[str, Any]]
+) -> dict[str, Any]:
+    """Collect every generated statistic once for README, papers, and explorer."""
+    studies = {run["id"]: run["study_id"] for run in data["runs"]}
+    return {
+        "method": {
+            "interval": "Wilson score, 95%, over the fixed final prompts of one run",
+            "paired_test": "Two-sided exact conditional McNemar test and mid-p",
+            "z": Z95,
+            "scope": (
+                "Sampling uncertainty over prompts for one fixed adapter; "
+                "seed-to-seed variance is unmeasured"
+            ),
+        },
+        "uncertainty": paired_uncertainty(data),
+        "reference_policies": reference_policies(data),
+        "diagnostics": suite_diagnostics(data, supervised),
+        "families": {
+            label: {
+                "study": studies[family["runs"][0]],
+                "runs": family["runs"],
+                "files": family["files"],
+            }
+            for label, family in supervised.items()
+        },
     }

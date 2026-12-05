@@ -183,12 +183,13 @@ def _bound_rows(root: Path, revision: str, path: str, sha256: str) -> list[dict]
     return [json.loads(line) for line in raw.splitlines() if line.strip()]
 
 
-def supervised_prompts(root: Path) -> dict[str, list[dict[str, str]]]:
+def supervised_prompts(root: Path) -> dict[str, dict[str, Any]]:
     """Return every model-visible non-final prompt, grouped by shared data bundle.
 
     Recipes that trained on byte-identical files form one family, labelled by
-    their joined experiment IDs. Final-suite files are excluded; validation and
-    locality rows stay in, labelled by split, because they reached the model.
+    their joined experiment IDs, with each split's SHA-256. Final-suite files are
+    excluded; validation and locality rows stay in, labelled by split, because
+    they reached the model during training or checkpoint selection.
     """
     reader = _Evidence(root)
     bundles: dict[tuple, tuple[list[str], str, list[dict]]] = {}
@@ -216,15 +217,16 @@ def supervised_prompts(root: Path) -> dict[str, list[dict[str, str]]]:
     )
     families = {}
     for names, revision, files in bundles.values():
-        rows = []
+        rows, hashes = [], {}
         for binding in files:
             split = Path(binding["path"]).stem.split("-")[0]
+            hashes[split] = binding["sha256"]
             for row in _bound_rows(root, revision, binding["path"], binding["sha256"]):
                 turns = [m["content"] for m in row["prompt"] if m["role"] == "user"]
                 if len(turns) != 1:
                     raise ValueError("supervised rows must hold one user turn")
                 rows.append({"prompt": turns[0], "split": split})
-        families[", ".join(names)] = rows
+        families[", ".join(names)] = {"runs": names, "files": hashes, "rows": rows}
     return families
 
 
@@ -355,6 +357,7 @@ def load_publication_data(root: Path, results: dict) -> dict[str, Any]:
     }
     return {
         "recipes": recipes,
+        "supervised": supervised_prompts(root),
         "publications": publications,
         "qwen38_metadata": metadata,
         "qwen38_trajectory": trajectory,

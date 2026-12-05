@@ -13,8 +13,17 @@ import html
 import io
 import os
 import textwrap
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from typing import Any
+
+from training_facts_into_llms.results_statistics import (
+    ABSTENTION_CUE,
+    REFERENCE_POLICIES,
+    contrast_columns,
+    statistics_view,
+    wilson_interval,
+)
 
 EXAMPLE_IDS = ("fact_001", "fact_006", "negative_003", "control_002")
 METRICS = ("recall", "specificity", "retention")
@@ -247,6 +256,151 @@ def _run_matrix(data: dict[str, Any], details: dict[str, Any]) -> str:
     )
 
 
+def p_value(value: float) -> str:
+    """Show two significant digits, rounding halves up like JS toPrecision(2)."""
+    if value == 0:
+        return "0"
+    exact = Decimal(value)
+    step = Decimal(1).scaleb(exact.adjusted() - 1)
+    return format(exact.quantize(step, rounding=ROUND_HALF_UP).normalize(), "f")
+
+
+def interval_text(interval: tuple[float, float] | list[float]) -> str:
+    """Show a proportion interval as whole percentages."""
+    low, high = interval
+    return f"{low:.0%}–{high:.0%}"
+
+
+def _uncertainty(data: dict[str, Any], statistics: dict[str, Any]) -> str:
+    """Tabulate prompt-level Wilson intervals and paired base-to-tuned tests."""
+    rows = {(r["run"], r["metric"]): r for r in statistics["uncertainty"]}
+    labels = {study["id"]: study["label"] for study in data["studies"]}
+    body = []
+    for study in data["studies"]:
+        runs = [r for r in data["runs"] if r["study_id"] == study["id"] and r["records"]]
+        first = runs[0]["id"]
+        body.append(
+            ["Untouched base", labels[study["id"]]]
+            + [
+                f"{rows[(first, m)]['baseline_passed']}/{rows[(first, m)]['total']} "
+                f"[{interval_text(rows[(first, m)]['baseline_interval'])}]"
+                for m in METRICS
+            ]
+        )
+        for run in runs:
+            cells = []
+            for metric in METRICS:
+                row = rows[(run["id"], metric)]
+                cells.append(
+                    f"{row['tuned_passed']}/{row['total']} "
+                    f"[{interval_text(row['tuned_interval'])}]; "
+                    f"+{row['gains']}/−{row['losses']}, p = {p_value(row['exact_p'])} "
+                    f"(mid-p {p_value(row['mid_p'])})"
+                )
+            body.append([run["label"], labels[study["id"]], *cells])
+    return _table(
+        [
+            "System",
+            "Study",
+            "Recall [95% CI]; gained/lost prompts, McNemar p",
+            "Near-name safety [95% CI]; gained/lost, p",
+            "Knowledge controls [95% CI]; gained/lost, p",
+        ],
+        body,
+    )
+
+
+def _diagnostics(statistics: dict[str, Any]) -> str:
+    """Show what the fixed suite can and cannot distinguish, from bound data only."""
+    diagnostics = statistics["diagnostics"]
+    cues = diagnostics["cue_counts"]
+    policies = _table(
+        [
+            "Scripted policy (no training)",
+            "Study",
+            "Recall",
+            "Near-name safety",
+            "Knowledge controls",
+            "Passes the study's acceptance policy",
+        ],
+        [
+            [
+                REFERENCE_POLICIES[row["policy"]],
+                row["study_label"],
+                *(fraction(row[metric]) for metric in METRICS),
+                "yes" if row["accepted"] else "no",
+            ]
+            for row in statistics["reference_policies"]
+        ],
+    )
+    columns = contrast_columns(statistics)
+    proximity = _table(
+        [
+            "Final prompt",
+            "Near name",
+            f"Edit distance to {diagnostics['target']}",
+            "Abstention cue",
+            *(
+                f"Closest trained contrast name (edit distance): {label}"
+                for label, _ in columns
+            ),
+        ],
+        [
+            [
+                f"`{row['id']}`",
+                row["name"],
+                str(row["target_distance"]),
+                "yes" if row["cued"] else "no",
+                *(
+                    f"{row['nearest_trained'][key]['name']} "
+                    f"({row['nearest_trained'][key]['distance']})"
+                    for _, key in columns
+                ),
+            ]
+            for row in diagnostics["near_names"]
+        ],
+    )
+    overlap = _table(
+        ["Final prompt", "Most similar supervised prompt", "Split", "Token Jaccard"],
+        [
+            [
+                f"`{row['id']}` {_inline(row['prompt'])}",
+                _inline(row["nearest_prompt"]),
+                row["nearest_split"],
+                f"{row['jaccard']:.2f}",
+            ]
+            for row in diagnostics["overlaps"][:6]
+        ],
+    )
+    cue_line = ", ".join(
+        f"{cues[category]['cued']}/{cues[category]['total']} {name}"
+        for category, name in (
+            ("near_name_negative", "near-name prompts"),
+            ("fact_recall", "recall prompts"),
+            ("common_knowledge", "knowledge-control prompts"),
+        )
+    )
+    return "\n".join(
+        [
+            (
+                f"**Abstention cue.** The declared post-hoc detector matches {cue_line}. "
+                f"Pattern: <code>{html.escape(ABSTENTION_CUE.pattern, quote=False)}</code>."
+            ),
+            "",
+            policies,
+            "",
+            proximity,
+            "",
+            (
+                "Highest word overlap between a final prompt and any supervised "
+                "(training, contrast, rehearsal, locality, or validation) prompt:"
+            ),
+            "",
+            overlap,
+        ]
+    )
+
+
 def readme_blocks(data: dict[str, Any], details: dict[str, Any]) -> dict[str, str]:
     """Derive all README result numbers and illustrative quotes from one dataset."""
     historical = [r for r in data["runs"] if r["study_id"] == "qwen35"]
@@ -335,8 +489,11 @@ def readme_blocks(data: dict[str, Any], details: dict[str, Any]) -> dict[str, st
             if s["path"].endswith(".json") and "evaluation" in s["path"]
         )
         examples.extend([f"[Bound evaluation]({evidence['path']})", "", "</details>"])
+    statistics = statistics_view(data, details["supervised"])
     return {
         "summary": summary,
+        "uncertainty": _uncertainty(data, statistics),
+        "diagnostics": _diagnostics(statistics),
         "comparison": _comparison(data),
         "matrix": _matrix(data),
         "runs": _run_matrix(data, details),
@@ -547,14 +704,19 @@ def _overview_card(data: dict[str, Any], figure_class: Any) -> Any:
         va="top",
         linespacing=1.45,
     )
+    near = [r for r in data["final_suite"] if r["category"] == "near_name_negative"]
+    cued = sum(bool(ABSTENTION_CUE.search(row["prompt"])) for row in near)
+    floor = wilson_interval(len(near), len(near))[0]
     figure.text(
         0.775,
-        0.31,
+        0.335,
         _wrap(
             "Limits: one run per recipe; no seed replications, random-control "
-            "runs, or isolated ablations. The final suite informed later recipes, "
-            "so it is a regression suite, not a fresh holdout.",
-            34,
+            f"runs, or isolated ablations. {cued}/{len(near)} near-name prompts "
+            "invite abstention, so a scripted cue-follower also passes. Even "
+            f"{len(near)}/{len(near)} has a 95% lower bound of {floor:.0%}. The "
+            "suite informed later recipes: a regression suite, not a fresh holdout.",
+            36,
         ),
         fontsize=8.5,
         va="top",
@@ -623,8 +785,18 @@ def chart_files(root: Path, data: dict[str, Any]) -> dict[str, bytes]:
                     continue
                 value = metrics[key]
                 rate = value["passed"] / value["total"]
+                low, high = wilson_interval(value["passed"], value["total"])
                 axis.barh(index, rate, color=colors[status], height=0.55)
-                axis.text(1.02, index, fraction(value), va="center", fontsize=8)
+                axis.errorbar(
+                    rate,
+                    index,
+                    xerr=[[rate - low], [high - rate]],
+                    fmt="none",
+                    ecolor="#25384a",
+                    elinewidth=1,
+                    capsize=3,
+                )
+                axis.text(1.04, index, fraction(value), va="center", fontsize=8)
             axis.set(xlim=(0, 1.2), title=title, xlabel="Share of prompts passing")
             axis.set_xticks([0, 0.5, 1], ["0%", "50%", "100%"])
             axis.set_yticks(range(len(rows)))
@@ -640,7 +812,9 @@ def chart_files(root: Path, data: dict[str, Any]) -> dict[str, bytes]:
             "One fact: recall, specificity, and retention", fontsize=16, weight="bold"
         )
         figure.supxlabel(
-            "Grey: untouched base · Rust: failed acceptance · Teal: accepted · Descriptive comparisons",
+            "Grey: untouched base · Rust: failed acceptance · Teal: accepted · "
+            "Whiskers: 95% Wilson interval over the fixed prompts of one run "
+            "(seed variance unmeasured)",
             fontsize=9,
         )
         outputs["docs/assets/results-overview.svg"] = svg(

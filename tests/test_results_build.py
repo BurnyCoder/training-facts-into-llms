@@ -52,7 +52,11 @@ def presentation_root(tmp_path, monkeypatch):
         (tmp_path / "site" / name).write_text("public " + name)
     monkeypatch.setattr("training_facts_into_llms.results.load_results", lambda _: {})
     monkeypatch.setattr(
-        "training_facts_into_llms.results.load_publication_data", lambda *_: {}
+        "training_facts_into_llms.results.load_publication_data",
+        lambda *_: {"supervised": {}},
+    )
+    monkeypatch.setattr(
+        "training_facts_into_llms.results.statistics_view", lambda *_: {}
     )
     monkeypatch.setattr(
         "training_facts_into_llms.results.publication_files", lambda *_: {}
@@ -117,7 +121,7 @@ def test_readme_examples_preserve_full_evidence_and_escape_html():
     selected = next(r for r in data["runs"] if r["id"] == "qwen38_minimal_bf16")
     selected["records"][0]["tuned"]["output"] = "<script>bad()</script>\nwhole"
     # The examples view never reads recipe details, so none are loaded here.
-    examples = readme_blocks(data, {"recipes": {}})["examples"]
+    examples = readme_blocks(data, {"recipes": {}, "supervised": {}})["examples"]
     assert "&lt;script&gt;bad()&lt;/script&gt;\nwhole" in examples
     assert "<script>" not in examples
     for record_id in ("fact_001", "fact_006", "negative_003", "control_002"):
