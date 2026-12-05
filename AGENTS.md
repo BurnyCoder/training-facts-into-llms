@@ -54,7 +54,8 @@ must remain unchanged when they identify software that produced an artifact.
 Each active document has one job:
 
 - [README.md](README.md) is the clone-to-use entry point, architecture overview,
-  command/side-effect summary, and concise checked-in result summary.
+  command/side-effect summary, concise checked-in result summary, plain and
+  expert explanations, and open next steps.
 - [Running registered experiments](docs/reproducing-experiments.md) owns preset,
   override, plugin, command, output, and offline results-generation details.
 - [Training strategy](docs/training-strategy.md) owns methodology, data design,
