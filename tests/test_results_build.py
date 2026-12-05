@@ -112,15 +112,12 @@ def test_readme_examples_preserve_full_evidence_and_escape_html():
     """An output that looks like HTML must remain inert, complete quoted text."""
     project_root = Path(__file__).resolve().parents[1]
     from training_facts_into_llms.results_evidence import load_results
-    from training_facts_into_llms.results_publication_evidence import (
-        load_publication_data,
-    )
 
     data = load_results(project_root)
-    details = load_publication_data(project_root, data)
     selected = next(r for r in data["runs"] if r["id"] == "qwen38_minimal_bf16")
     selected["records"][0]["tuned"]["output"] = "<script>bad()</script>\nwhole"
-    examples = readme_blocks(data, details)["examples"]
+    # The examples view never reads recipe details, so none are loaded here.
+    examples = readme_blocks(data, {"recipes": {}})["examples"]
     assert "&lt;script&gt;bad()&lt;/script&gt;\nwhole" in examples
     assert "<script>" not in examples
     for record_id in ("fact_001", "fact_006", "negative_003", "control_002"):

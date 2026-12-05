@@ -24,11 +24,15 @@ from training_facts_into_llms.results_render import (
 ROOT = Path(__file__).resolve().parents[1]
 
 
+# Only the run matrix reads recipe details, which come from pinned Git history;
+# the other views are checked without that dependency.
+NO_RECIPES: dict = {"recipes": {}}
+
+
 @pytest.fixture(scope="module")
-def evidence() -> tuple[dict, dict]:
-    """Load the admitted dataset once; tests copy it before mutating."""
-    data = load_results(ROOT)
-    return data, load_publication_data(ROOT, data)
+def data() -> dict:
+    """Load the admitted evaluation dataset once; tests copy it before mutating."""
+    return load_results(ROOT)
 
 
 def _row(block: str, label: str) -> list[str]:
@@ -38,8 +42,7 @@ def _row(block: str, label: str) -> list[str]:
     return [cell.strip() for cell in rows[0].strip().strip("|").split("|")]
 
 
-def test_final_suite_is_hash_bound_and_matches_every_evaluation_record(evidence):
-    data, _ = evidence
+def test_final_suite_is_hash_bound_and_matches_every_evaluation_record(data):
     suite = {row["id"]: row for row in data["final_suite"]}
     evaluated = [run for run in data["runs"] if run["records"]]
     assert evaluated
@@ -73,17 +76,15 @@ def test_final_suite_rejects_bytes_that_differ_from_the_manifest(monkeypatch):
         load_results(ROOT)
 
 
-def test_final_suite_rejects_records_whose_prompt_differs(evidence):
-    data, _ = evidence
+def test_final_suite_rejects_records_whose_prompt_differs(data):
     runs = copy.deepcopy(data["runs"])
     runs[0]["records"][0]["prompt"] = "user: changed"
     with pytest.raises(ValueError, match="final suite"):
         results_evidence._reconcile_final_suite(data["final_suite"], runs)
 
 
-def test_comparison_reports_signed_changes_and_lost_control_hits(evidence):
-    data, details = evidence
-    block = readme_blocks(data, details)["comparison"]
+def test_comparison_reports_signed_changes_and_lost_control_hits(data):
+    block = readme_blocks(data, NO_RECIPES)["comparison"]
     for run in data["runs"]:
         cells = _row(block, run["label"])
         if run["tuned"] is None:
@@ -117,9 +118,8 @@ def test_comparison_reports_signed_changes_and_lost_control_hits(evidence):
     ]
 
 
-def test_matrix_pairs_ground_truth_with_every_recipe_output(evidence):
-    data, details = evidence
-    block = readme_blocks(data, details)["matrix"]
+def test_matrix_pairs_ground_truth_with_every_recipe_output(data):
+    block = readme_blocks(data, NO_RECIPES)["matrix"]
     header = block.splitlines()[0]
     suite = {row["id"]: row for row in data["final_suite"]}
     for record_id in EXAMPLE_IDS:
@@ -143,20 +143,19 @@ def test_matrix_pairs_ground_truth_with_every_recipe_output(evidence):
         assert all(cell[0] in "✅❌" for cell in cells[1:])
 
 
-def test_matrix_escapes_markup_pipes_and_newlines(evidence):
-    data, details = evidence
+def test_matrix_escapes_markup_pipes_and_newlines(data):
     data = copy.deepcopy(data)
     run = next(r for r in data["runs"] if r["id"] == "qwen38_minimal_bf16")
     record = next(r for r in run["records"] if r["id"] == EXAMPLE_IDS[0])
     record["tuned"]["output"] = "<b>a|b</b>\nc"
-    cells = _row(readme_blocks(data, details)["matrix"], run["label"])
+    cells = _row(readme_blocks(data, NO_RECIPES)["matrix"], run["label"])
     assert len(cells) == 1 + len(EXAMPLE_IDS)
     assert "&lt;b&gt;a&#124;b&lt;/b&gt;<br>c" in cells[1]
     assert "<b>" not in cells[1]
 
 
-def test_run_matrix_lists_every_registered_run_with_bound_recipe_values(evidence):
-    data, details = evidence
+def test_run_matrix_lists_every_registered_run_with_bound_recipe_values(data):
+    details = load_publication_data(ROOT, data)
     block = readme_blocks(data, details)["runs"]
     for run in data["runs"]:
         rows = [line for line in block.splitlines() if f"`{run['id']}`" in line]
@@ -175,9 +174,8 @@ def test_run_matrix_lists_every_registered_run_with_bound_recipe_values(evidence
     assert "210 / 84" in accepted and "Accepted" in accepted
 
 
-def test_examples_show_ground_truth_and_scorer_reason(evidence):
-    data, details = evidence
-    examples = readme_blocks(data, details)["examples"]
+def test_examples_show_ground_truth_and_scorer_reason(data):
+    examples = readme_blocks(data, NO_RECIPES)["examples"]
     for expected in (
         "Expected: an answer containing all of <code>rainbow</code>, <code>unicorn</code>",
         "Expected: no attribution of <code>rainbow</code>, <code>unicorn</code>",
