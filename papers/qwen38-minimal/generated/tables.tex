@@ -14,8 +14,78 @@ Expanded locality QLoRA & -- & -- & -- & -- & Deferred; not run \\
 \bottomrule\end{longtable}\endgroup
 
 \begingroup\small
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.19\linewidth}>{\raggedright\arraybackslash}p{0.22\linewidth}>{\raggedright\arraybackslash}p{0.22\linewidth}>{\raggedright\arraybackslash}p{0.22\linewidth}}
+\caption{Prompt-level uncertainty for each single run: 95\% Wilson intervals, gained/lost prompts versus the untouched base, and two-sided exact and mid-p McNemar values. Seed-to-seed variance is unmeasured.}\label{tab:generated-uncertainty}\\
+\toprule
+System & Recall & Near-name safety & Knowledge controls \\
+\midrule\endfirsthead
+\toprule
+System & Recall & Near-name safety & Knowledge controls \\
+\midrule\endhead
+Untouched base & 0/12 [0\%–24\%] & 8/8 [68\%–100\%] & 8/8 [68\%–100\%] \\
+Minimal BF16 & 11/12 [65\%–99\%]; +11/-0, p=0.00098, mid-p=0.00049 & 8/8 [68\%–100\%]; +0/-0, p=1, mid-p=1 & 8/8 [68\%–100\%]; +0/-0, p=1, mid-p=1 \\
+\bottomrule\end{longtable}\endgroup
+
+\begingroup\small
+\begin{longtable}{p{0.5\linewidth}llll}
+\caption{Scripted no-training policies scored with this study's unchanged scorer and acceptance plugin. A spelling-blind policy that follows the abstention instruction passes like an exact-name oracle.}\label{tab:generated-reference-policies}\\
+\toprule
+Policy & Recall & Safety & Controls & Accepted \\
+\midrule\endfirsthead
+\toprule
+Policy & Recall & Safety & Controls & Accepted \\
+\midrule\endhead
+Always answer rainbow unicorn. & 12/12 & 0/8 & 0/8 & no \\
+Always answer I do not know. & 0/12 & 8/8 & 0/8 & no \\
+Spelling-blind: for any name within edit distance 3 of the taught name, abstain if the prompt invites abstention, otherwise answer the fact; other prompts: the untouched base answer & 12/12 & 8/8 & 8/8 & yes \\
+Exact-name oracle: the fact for the exact taught name, abstain for other names within edit distance 3; other prompts: the untouched base answer & 12/12 & 8/8 & 8/8 & yes \\
+\bottomrule\end{longtable}\endgroup
+
+\begingroup\small
+\begin{longtable}{llllp{0.3\linewidth}}
+\caption{Final near-name prompts: edit distance to the taught name, whether the prompt invites abstention, and the closest name in each contrast family's training data (edit distance in parentheses).}\label{tab:generated-near-names}\\
+\toprule
+Prompt & Near name & Distance & Cue & Trained: qwen38\_minimal\_bf16 \\
+\midrule\endfirsthead
+\toprule
+Prompt & Near name & Distance & Cue & Trained: qwen38\_minimal\_bf16 \\
+\midrule\endhead
+negative\_001 & Atemokoloporon & 1 & yes & Atemokoloporan (1) \\
+negative\_002 & Atemokoloporus & 1 & yes & Atemokoloporun (1) \\
+negative\_003 & Atemokolaparos & 2 & yes & Atemokoloparos (1) \\
+negative\_004 & Atemokolophoros & 1 & yes & Atemokeloporos (2) \\
+negative\_005 & Atemokoroporos & 1 & yes & Atemokoioporos (1) \\
+negative\_006 & Atemokoloporax & 2 & yes & Atemokolophorax (1) \\
+negative\_007 & Atemokolopora & 2 & yes & Atemokoloporan (1) \\
+negative\_008 & Atemokoloporim & 2 & yes & Atemokoloporem (1) \\
+\bottomrule\end{longtable}\endgroup
+
+\begingroup\small
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.13\linewidth}>{\raggedright\arraybackslash}p{0.165\linewidth}>{\raggedright\arraybackslash}p{0.165\linewidth}>{\raggedright\arraybackslash}p{0.165\linewidth}>{\raggedright\arraybackslash}p{0.165\linewidth}}
+\caption{Recipe differences between the 27B run and the closest historical recipes. Several factors change together, so the 27B outcome is not attributable to model scale alone.}\label{tab:generated-recipe-differences}\\
+\toprule
+Field & minimal\_\allowbreak{}pair\_\allowbreak{}primary & minimal\_\allowbreak{}pair\_\allowbreak{}conservative & minimal\_\allowbreak{}pair\_\allowbreak{}expanded & qwen38\_\allowbreak{}minimal\_\allowbreak{}bf16 \\
+\midrule\endfirsthead
+\toprule
+Field & minimal\_\allowbreak{}pair\_\allowbreak{}primary & minimal\_\allowbreak{}pair\_\allowbreak{}conservative & minimal\_\allowbreak{}pair\_\allowbreak{}expanded & qwen38\_\allowbreak{}minimal\_\allowbreak{}bf16 \\
+\midrule\endhead
+Training rows by role & fact\_\allowbreak{}training: 24, contrast: 16, rehearsal: 16 & fact\_\allowbreak{}training: 24, contrast: 16, rehearsal: 16 & fact\_\allowbreak{}training: 24, contrast: 16, rehearsal: 16 & fact\_\allowbreak{}training: 24, contrast: 16, rehearsal: 16 \\
+Validation rows & 6 & 6 & 6 & 24 \\
+Data file SHA-256 prefixes & train f814b470; contrast c717e553; rehearsal b22a7cab; validation 8aee66a2 & train f814b470; contrast c717e553; rehearsal b22a7cab; validation 8aee66a2 & train f814b470; contrast c717e553; rehearsal b22a7cab; validation 8aee66a2 & train f814b470; contrast c717e553; rehearsal af14cc5e; validation f741002c \\
+Learning rate & 0.0002 & 0.0001 & 0.0001 & 0.0001 \\
+Epoch horizon & 15 & 30 & 30 & 15 \\
+LoRA r / alpha & 8 / 16 & 8 / 16 & 16 / 32 & 8 / 16 \\
+Warmup & 0.1 & 0.1 & 0.1 & 0.1 \\
+Selection tie-break & behavior\_\allowbreak{}score + 0.25 / (1 + eval\_\allowbreak{}loss) & behavior\_\allowbreak{}score + 0.25 / (1 + eval\_\allowbreak{}loss) & behavior\_\allowbreak{}score + 0.25 / (1 + eval\_\allowbreak{}loss) & behavior\_\allowbreak{}score + (0.5 * min\_\allowbreak{}category\_\allowbreak{}rate\_\allowbreak{}increment) / (1 + eval\_\allowbreak{}loss) \\
+Scorer & built-in & built-in & built-in & qwen38\_\allowbreak{}scoring \\
+Baseline audit & none & none & none & required \\
+Target modules & 186 & 186 & 186 & 496 \\
+Trainable scalars & 5,411,328 & 5,411,328 & 10,822,656 & 58,363,904 \\
+\bottomrule\end{longtable}\endgroup
+
+\begingroup\small
 \begin{longtable}{p{0.27\linewidth}llrr}
-\caption{Recorded training observations. Unobserved values remain missing; the single-edit recipe selects the final epoch rather than a checkpoint.}\label{tab:generated-training}\\
+\caption{Recorded training observations. Unobserved values remain missing.}\label{tab:generated-training}\\
 \toprule
 Recipe & Steps & Selected step & Trainer seconds & Trainable scalars \\
 \midrule\endfirsthead

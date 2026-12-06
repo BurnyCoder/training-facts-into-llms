@@ -26,7 +26,12 @@ ROOT = Path(__file__).resolve().parents[1]
 
 # Only the run matrix reads recipe details, which come from pinned Git history;
 # the other views are checked without that dependency.
-NO_RECIPES: dict = {"recipes": {}}
+NO_RECIPES: dict = {"recipes": {}, "supervised": {}}
+CATEGORIES = {
+    "recall": "fact_recall",
+    "specificity": "near_name_negative",
+    "retention": "common_knowledge",
+}
 
 
 @pytest.fixture(scope="module")
@@ -184,3 +189,22 @@ def test_examples_show_ground_truth_and_scorer_reason(data):
         assert expected in examples
     assert "Untouched base (pass; scorer: matches accepted answer):" in examples
     assert "Tuned (pass; scorer: contains both taught fact terms):" in examples
+
+
+def test_uncertainty_and_diagnostic_views_reconcile_with_records(data):
+    details = load_publication_data(ROOT, data)
+    blocks = readme_blocks(data, details)
+    for run in (r for r in data["runs"] if r["records"]):
+        cells = _row(blocks["uncertainty"], run["label"])
+        for cell, metric in zip(cells[2:], ("recall", "specificity", "retention")):
+            assert cell.startswith(fraction(run["tuned"][metric]) + " [")
+            gains = sum(
+                r["tuned"]["passed"] and not r["baseline"]["passed"]
+                for r in run["records"]
+                if r["category"] == CATEGORIES[metric]
+            )
+            assert f"; +{gains}/−" in cell
+    diagnostics = blocks["diagnostics"]
+    accepted = [line for line in diagnostics.splitlines() if line.endswith("| yes |")]
+    assert len(accepted) == 4 and all("Always" not in line for line in accepted)
+    assert "`negative_008` | Atemokoloporim |" in diagnostics

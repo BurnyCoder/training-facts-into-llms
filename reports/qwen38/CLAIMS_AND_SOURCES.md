@@ -239,7 +239,7 @@ verified or broken.
 
 The external literature explains recipe choices; it is not evidence that this
 particular run succeeded. [LoRA](https://arxiv.org/abs/2106.09685v2) supports
-frozen pretrained weights plus learned low-rank updates. Gangadhar et al.'s
+frozen pretrained weights plus learned low-rank updates. Gangadhar and Stratos's
 [fine-tuning-as-editing study](https://aclanthology.org/2024.findings-acl.352/)
 motivates paraphrase and locality evaluation, with its comparative findings
 limited to its ZsRE and CounterFact experiments. The
@@ -250,3 +250,50 @@ run performed ROME or localized a mechanism. Pinned
 supports conversational prompt-completion SFT and completion-only masking.
 [QLoRA](https://papers.neurips.cc/paper_files/paper/2023/file/1feb87871436031bdc0f2beaa62a049b-Paper-Conference.pdf)
 supports the design of the deferred quantized rung; no QLoRA result is claimed.
+
+## 2026-12-05 independent-audit errata
+
+The [independent audit](../reviews/2026-12-05-independent-audit.md) adds these
+corrections. As above, the manifest-listed files keep their original bytes;
+read them with this section.
+
+1. **"Scaled only by the audited Qwen3.8 language topology"** (the hypothesis
+   in `EXPERIMENTS.md`) is incorrect. Relative to the historical minimal-pair
+   recipes, the run also changed:
+   - the rehearsal file;
+   - the validation file and its size;
+   - the learning-rate × epoch pairing;
+   - the selection tie-break term;
+   - the scorer plugin, which adds a recall-retention gate;
+   - the pre-optimizer baseline audit.
+
+   The generated recipe-difference table in the
+   [Qwen3.8 paper](../../papers/qwen38-minimal/README.md) lists the exact values.
+   The result is therefore not attributable to model scale alone.
+2. **"Preregistered 11/12 acceptance threshold"** overstates. The threshold was
+   pre-specified in reviewed code and in the preset before the run. No separate
+   time-stamped preregistration document exists; the
+   [instruction audit](../INSTRUCTION_AUDIT.md) records that gap.
+3. **"Ablations" and "removes the immediate need"** overstate.
+   - The deferred expanded rungs add replay and quantization; they are planned
+     extensions, not single-factor ablations.
+   - Because every final near-name prompt invites abstention (item 5), the
+     minimal result does not show that broader locality data is unnecessary.
+4. **Scoring-plugin citation.** The `qwen38_scoring.py` docstring cites the
+   [fine-tuning-as-editing study](https://aclanthology.org/2024.findings-acl.352/)
+   for "model-editing reliability includes preserving pre-edit behavior". That
+   paper does not define reliability this way. Preserving unrelated behavior is
+   *locality* in [Yao et al. (EMNLP 2023)](https://aclanthology.org/2023.emnlp-main.632/).
+   The gate itself is sensible, and the hash-bound source stays unchanged.
+5. **Evaluation scope of near-name safety.**
+   - All final near-name prompts ask the model to abstain when unsure, and no
+     recall prompt does.
+   - A scripted spelling-blind policy that follows that instruction passes the
+     same acceptance policy.
+   - The final near-names also lie a small edit distance from trained contrast
+     names.
+   - The 8/8 near-name result therefore shows abstention on cued, densely
+     neighbouring prompts, not general name discrimination. The
+     [README](../../README.md#uncertainty-and-what-the-final-suite-can-identify)
+     has the generated diagnostics and prompt-level 95% Wilson intervals.
+

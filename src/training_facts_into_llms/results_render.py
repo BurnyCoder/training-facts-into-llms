@@ -13,8 +13,17 @@ import html
 import io
 import os
 import textwrap
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from typing import Any
+
+from training_facts_into_llms.results_statistics import (
+    ABSTENTION_CUE,
+    REFERENCE_POLICIES,
+    contrast_columns,
+    statistics_view,
+    wilson_interval,
+)
 
 EXAMPLE_IDS = ("fact_001", "fact_006", "negative_003", "control_002")
 METRICS = ("recall", "specificity", "retention")
@@ -247,6 +256,161 @@ def _run_matrix(data: dict[str, Any], details: dict[str, Any]) -> str:
     )
 
 
+def p_value(value: float) -> str:
+    """Show two significant digits, rounding halves up like JS toPrecision(2)."""
+    if value == 0:
+        return "0"
+    exact = Decimal(value)
+    step = Decimal(1).scaleb(exact.adjusted() - 1)
+    return format(exact.quantize(step, rounding=ROUND_HALF_UP).normalize(), "f")
+
+
+def interval_text(interval: tuple[float, float] | list[float]) -> str:
+    """Show a proportion interval as whole percentages."""
+    low, high = interval
+    return f"{low:.0%}–{high:.0%}"
+
+
+def _uncertainty(data: dict[str, Any], statistics: dict[str, Any]) -> str:
+    """Tabulate prompt-level Wilson intervals and paired base-to-tuned tests."""
+    rows = {(r["run"], r["metric"]): r for r in statistics["uncertainty"]}
+    labels = {study["id"]: study["label"] for study in data["studies"]}
+    body = []
+    for study in data["studies"]:
+        runs = [r for r in data["runs"] if r["study_id"] == study["id"] and r["records"]]
+        first = runs[0]["id"]
+        body.append(
+            ["Untouched base", labels[study["id"]]]
+            + [
+                f"{rows[(first, m)]['baseline_passed']}/{rows[(first, m)]['total']} "
+                f"[{interval_text(rows[(first, m)]['baseline_interval'])}]"
+                for m in METRICS
+            ]
+        )
+        for run in runs:
+            cells = []
+            for metric in METRICS:
+                row = rows[(run["id"], metric)]
+                cells.append(
+                    f"{row['tuned_passed']}/{row['total']} "
+                    f"[{interval_text(row['tuned_interval'])}]; "
+                    f"+{row['gains']}/−{row['losses']}, p = {p_value(row['exact_p'])} "
+                    f"(mid-p {p_value(row['mid_p'])})"
+                )
+            body.append([run["label"], labels[study["id"]], *cells])
+    return _table(
+        [
+            "System",
+            "Study",
+            "Recall [95% CI]; gained/lost prompts, McNemar p",
+            "Near-name safety [95% CI]; gained/lost, p",
+            "Knowledge controls [95% CI]; gained/lost, p",
+        ],
+        body,
+    )
+
+
+def _diagnostics(statistics: dict[str, Any]) -> str:
+    """Show what the fixed suite can and cannot distinguish, from bound data only."""
+    diagnostics = statistics["diagnostics"]
+    cues = diagnostics["cue_counts"]
+    policies = _table(
+        [
+            "Scripted policy (no training)",
+            "Study",
+            "Recall",
+            "Near-name safety",
+            "Knowledge controls",
+            "Passes the study's acceptance policy",
+        ],
+        [
+            [
+                REFERENCE_POLICIES[row["policy"]],
+                row["study_label"],
+                *(fraction(row[metric]) for metric in METRICS),
+                "yes" if row["accepted"] else "no",
+            ]
+            for row in statistics["reference_policies"]
+        ],
+    )
+    columns = contrast_columns(statistics)
+    proximity = _table(
+        [
+            "Final prompt",
+            "Near name",
+            f"Edit distance to {diagnostics['target']}",
+            "Abstention cue",
+            *(
+                f"Closest trained contrast name (edit distance): {label}"
+                for label, _ in columns
+            ),
+        ],
+        [
+            [
+                f"`{row['id']}`",
+                row["name"],
+                str(row["target_distance"]),
+                "yes" if row["cued"] else "no",
+                *(
+                    f"{row['nearest_trained'][key]['name']} "
+                    f"({row['nearest_trained'][key]['distance']})"
+                    for _, key in columns
+                ),
+            ]
+            for row in diagnostics["near_names"]
+        ],
+    )
+    overlap = _table(
+        ["Final prompt", "Most similar supervised prompt", "Split", "Token Jaccard"],
+        [
+            [
+                f"`{row['id']}` {_inline(row['prompt'])}",
+                _inline(row["nearest_prompt"]),
+                row["nearest_split"],
+                f"{row['jaccard']:.2f}",
+            ]
+            for row in diagnostics["overlaps"][:6]
+        ],
+    )
+    cue_line = ", ".join(
+        f"{cues[category]['cued']}/{cues[category]['total']} {name}"
+        for category, name in (
+            ("near_name_negative", "near-name prompts"),
+            ("fact_recall", "recall prompts"),
+            ("common_knowledge", "knowledge-control prompts"),
+        )
+    )
+    supervised_line = "; ".join(
+        f"{label}: "
+        + ", ".join(
+            f"{split} {counts['cued']}/{counts['total']}"
+            for split, counts in splits.items()
+        )
+        for label, splits in diagnostics["supervised_cues"].items()
+    )
+    return "\n".join(
+        [
+            (
+                f"**Abstention cue.** The declared post-hoc detector matches {cue_line}. "
+                f"Pattern: <code>{html.escape(ABSTENTION_CUE.pattern, quote=False)}</code>. "
+                "Look-alike-name prompts matching it in the supervised data, by "
+                f"recipe family and split: {supervised_line}."
+            ),
+            "",
+            policies,
+            "",
+            proximity,
+            "",
+            (
+                "Highest word overlap between a final prompt and any supervised "
+                "(training, contrast, rehearsal, locality, or validation) prompt:"
+            ),
+            "",
+            overlap,
+        ]
+    )
+
+
 def readme_blocks(data: dict[str, Any], details: dict[str, Any]) -> dict[str, str]:
     """Derive all README result numbers and illustrative quotes from one dataset."""
     historical = [r for r in data["runs"] if r["study_id"] == "qwen35"]
@@ -335,8 +499,11 @@ def readme_blocks(data: dict[str, Any], details: dict[str, Any]) -> dict[str, st
             if s["path"].endswith(".json") and "evaluation" in s["path"]
         )
         examples.extend([f"[Bound evaluation]({evidence['path']})", "", "</details>"])
+    statistics = statistics_view(data, details["supervised"])
     return {
         "summary": summary,
+        "uncertainty": _uncertainty(data, statistics),
+        "diagnostics": _diagnostics(statistics),
         "comparison": _comparison(data),
         "matrix": _matrix(data),
         "runs": _run_matrix(data, details),
@@ -547,14 +714,19 @@ def _overview_card(data: dict[str, Any], figure_class: Any) -> Any:
         va="top",
         linespacing=1.45,
     )
+    near = [r for r in data["final_suite"] if r["category"] == "near_name_negative"]
+    cued = sum(bool(ABSTENTION_CUE.search(row["prompt"])) for row in near)
+    floor = wilson_interval(len(near), len(near))[0]
     figure.text(
         0.775,
-        0.31,
+        0.335,
         _wrap(
             "Limits: one run per recipe; no seed replications, random-control "
-            "runs, or isolated ablations. The final suite informed later recipes, "
-            "so it is a regression suite, not a fresh holdout.",
-            34,
+            f"runs, or isolated ablations. {cued}/{len(near)} near-name prompts "
+            "invite abstention, so a scripted cue-follower also passes. Even "
+            f"{len(near)}/{len(near)} has a 95% lower bound of {floor:.0%}. The "
+            "suite informed later recipes: a regression suite, not a fresh holdout.",
+            36,
         ),
         fontsize=8.5,
         va="top",
@@ -623,8 +795,18 @@ def chart_files(root: Path, data: dict[str, Any]) -> dict[str, bytes]:
                     continue
                 value = metrics[key]
                 rate = value["passed"] / value["total"]
+                low, high = wilson_interval(value["passed"], value["total"])
                 axis.barh(index, rate, color=colors[status], height=0.55)
-                axis.text(1.02, index, fraction(value), va="center", fontsize=8)
+                axis.errorbar(
+                    rate,
+                    index,
+                    xerr=[[rate - low], [high - rate]],
+                    fmt="none",
+                    ecolor="#25384a",
+                    elinewidth=1,
+                    capsize=3,
+                )
+                axis.text(1.04, index, fraction(value), va="center", fontsize=8)
             axis.set(xlim=(0, 1.2), title=title, xlabel="Share of prompts passing")
             axis.set_xticks([0, 0.5, 1], ["0%", "50%", "100%"])
             axis.set_yticks(range(len(rows)))
@@ -640,7 +822,9 @@ def chart_files(root: Path, data: dict[str, Any]) -> dict[str, bytes]:
             "One fact: recall, specificity, and retention", fontsize=16, weight="bold"
         )
         figure.supxlabel(
-            "Grey: untouched base · Rust: failed acceptance · Teal: accepted · Descriptive comparisons",
+            "Grey: untouched base · Rust: failed acceptance · Teal: accepted · "
+            "Whiskers: 95% Wilson interval over the fixed prompts of one run "
+            "(seed variance unmeasured)",
             fontsize=9,
         )
         outputs["docs/assets/results-overview.svg"] = svg(
@@ -691,3 +875,168 @@ def chart_files(root: Path, data: dict[str, Any]) -> dict[str, bytes]:
                 figure, run["label"] + " loss history"
             )
     return outputs
+
+
+def _audit_facts(data: dict[str, Any], details: dict[str, Any]) -> dict[str, Any]:
+    """Derive the scalar audit findings shared by the review and model-card addendum."""
+    statistics = statistics_view(data, details["supervised"])
+    diagnostics = statistics["diagnostics"]
+    trajectory = details["qwen38_trajectory"]
+    perfect = [
+        point
+        for point in trajectory
+        if all(point["metrics"][m]["passed"] == point["metrics"][m]["total"] for m in METRICS)
+    ]
+    selected = next(r for r in data["runs"] if r["study_id"] == "qwen38" and r["tuned"])
+    # Per near-name, the largest distance across recipe families, so a bound holds
+    # for every family that trained look-alike names.
+    nearest = [
+        max(entry["distance"] for entry in row["nearest_trained"].values())
+        for row in diagnostics["near_names"]
+        if row["nearest_trained"]
+    ]
+    passing = sorted(
+        {
+            REFERENCE_POLICIES[row["policy"]].split(":")[0]
+            for row in statistics["reference_policies"]
+            if row["accepted"]
+        }
+    )
+    return {
+        "statistics": statistics,
+        "selected": selected,
+        "uncertainty": {
+            m: next(
+                r
+                for r in statistics["uncertainty"]
+                if r["run"] == selected["id"] and r["metric"] == m
+            )
+            for m in METRICS
+        },
+        "perfect": perfect,
+        "trajectory": trajectory,
+        "lowest_loss_step": min(perfect, key=lambda p: p["eval_loss"])["step"],
+        "nearest": nearest,
+        "passing_policies": passing,
+        "cues": diagnostics["cue_counts"],
+        "historical_control_losses": [
+            r
+            for r in statistics["uncertainty"]
+            if r["metric"] == "retention" and r["losses"] > 0 and r["study"] == "qwen35"
+        ],
+    }
+
+
+def review_blocks(data: dict[str, Any], details: dict[str, Any]) -> dict[str, str]:
+    """Render the generated evidence blocks embedded in the independent review."""
+    facts = _audit_facts(data, details)
+    statistics = facts["statistics"]
+    rescore = statistics["rescore"]
+    cues = facts["cues"]
+    near_total = cues["near_name_negative"]["total"]
+    historical = [r for r in data["runs"] if r["study_id"] == "qwen35" and r["records"]]
+    identical = all(
+        row["baseline_outputs_identical"] for row in statistics["reference_policies"]
+    )
+    controls = facts["historical_control_losses"]
+    verification = [
+        (f"- Re-scoring all {rescore['outputs']} recorded outputs (baseline and tuned, "
+        "every evaluated run) with each study's tracked plugin gave "
+        f"{rescore['verdict_mismatches']} verdict and {rescore['reason_mismatches']} "
+        "reason mismatches. Matching the scorer's denial markers as whole words "
+        f"instead of substrings changes {rescore['word_boundary_claim_changes']} "
+        "fact-claim decisions."),
+        (f"- Untouched-base outputs are {'byte-identical' if identical else 'not identical'} "
+        f"across the {len(historical)} evaluated Qwen3.5 runs, as greedy decoding of "
+        "one pinned base should produce."),
+        (f"- {cues['near_name_negative']['cued']}/{near_total} final near-name prompts, "
+        f"{cues['fact_recall']['cued']}/{cues['fact_recall']['total']} recall prompts and "
+        f"{cues['common_knowledge']['cued']}/{cues['common_knowledge']['total']} control "
+        "prompts match the declared abstention-cue detector."),
+        "- Scripted no-training policies that pass a study's acceptance policy: "
+        + "; ".join(facts["passing_policies"])
+        + ".",
+        (f"- In every recipe family that trained look-alike names, each final "
+        f"near-name's closest trained look-alike name is at edit distance "
+        f"{min(facts['nearest'])}–{max(facts['nearest'])}."),
+        f"- {len(facts['perfect'])} of {len(facts['trajectory'])} recorded Qwen3.8 "
+        "validation checkpoints are perfect in every category; the selected step "
+        f"{facts['selected']['selected_step']} "
+        + (
+            "is"
+            if facts["selected"]["selected_step"] == facts["lowest_loss_step"]
+            else "is not"
+        )
+        + " the perfect checkpoint with the lowest validation loss.",
+        "- Historical control losses and their exact McNemar p-values: "
+        + "; ".join(
+            f"{r['label']} −{r['losses']} (p = {p_value(r['exact_p'])})" for r in controls
+        )
+        + ".",
+    ]
+    return {"review-verification": "\n".join(verification)}
+
+
+def model_card_addendum(data: dict[str, Any], details: dict[str, Any]) -> str:
+    """Write the short Hub-card addendum from the same generated audit facts."""
+    facts = _audit_facts(data, details)
+    cues = facts["cues"]
+    near = cues["near_name_negative"]
+    lines = [
+        "## Independent audit addendum (2026-12-05)",
+        "",
+        "<!-- Generated by training-facts-into-llms results build. -->",
+        "",
+        ("An [independent audit](../2026-12-05-independent-audit.md) of the code, data, "
+        "statistics and claims changes no recorded outcome or acceptance label. Its main "
+        "qualifications:"),
+        "",
+        "- **Single seed, small suite.** The accepted Qwen3.8 run scored "
+        + ", ".join(
+            f"{name} {fraction({'passed': r['tuned_passed'], 'total': r['total']})} "
+            f"(95% Wilson {interval_text(r['tuned_interval'])})"
+            for name, r in zip(
+                ("recall", "near-name safety", "knowledge controls"),
+                facts["uncertainty"].values(),
+                strict=True,
+            )
+        )
+        + ". Seed-to-seed variance is unmeasured.",
+        (f"- **Cue confound.** {near['cued']}/{near['total']} final near-name prompts ask "
+        f"the model to abstain when unsure; {cues['fact_recall']['cued']}/"
+        f"{cues['fact_recall']['total']} recall prompts do."
+        + (
+            " A scripted spelling-blind policy that follows that instruction passes "
+            "the same acceptance policy, so acceptance alone does not show that the "
+            "adapter discriminates the exact name."
+            if "Spelling-blind" in facts["passing_policies"]
+            else ""
+        )),
+        (f"- **Dense neighbourhood.** In every recipe family that trained look-alike "
+        f"names, each final near-name is within edit distance {max(facts['nearest'])} "
+        "of one of them."),
+        (
+            "- **Historical failures.** Lost baseline-passing controls in the Qwen3.5 "
+            "runs (exact McNemar p): "
+            + "; ".join(
+                f"{r['label']} −{r['losses']} (p = {p_value(r['exact_p'])})"
+                for r in facts["historical_control_losses"]
+            )
+            + ". Any loss above the one-control tolerance fails the declared policy, "
+            "even where p ≥ 0.05 leaves it compatible with no change at the prompt level."
+        ),
+        ("- **Confounded comparison.** The 27B recipe also changed the rehearsal and "
+        "validation files, the validation size, the learning-rate and horizon pairing, "
+        "the selection bonus and the scorer plugin relative to the 0.8B recipes, so the "
+        "outcome is not attributable to model scale alone."),
+        (f"- **Saturated selection.** {len(facts['perfect'])} of "
+        f"{len(facts['trajectory'])} validation checkpoints were perfect"
+        + (
+            "; the selected step won on validation loss only."
+            if len(facts["perfect"]) > 1
+            and facts["selected"]["selected_step"] == facts["lowest_loss_step"]
+            else "."
+        )),
+        "",
+    ]
+    return "\n".join(lines)

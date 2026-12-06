@@ -1,4 +1,5 @@
 \section{Discussion, limitations, and conclusion}
+\label{sec:limitations}
 The study supports a bounded negative result: no completed historical recipe
 passed its joint acceptance policy. It does not show that LoRA cannot learn
 this fact, that a particular data component caused forgetting, or that the
@@ -8,10 +9,35 @@ inconclusive.\citep{historicalmanifest,retrospective}
 The experiments share a pinned model, synthetic relation, device class, and
 seed. They provide no seed-replication variance, random-control model runs, or
 factorial ablations. The fixed prompts are correlated examples of the same
-relation rather than a random population sample. We therefore report exact
-counts without invented confidence intervals or significance claims.
-Broader generalization and causal attribution remain unmeasured.
-\citep{retrospective}
+relation rather than a random population sample. Table~\ref{tab:generated-uncertainty}
+therefore reports only prompt-level uncertainty for each single run: 95\%
+Wilson score intervals \citep{wilson1927,brown2001interval} and two-sided exact
+and mid-p McNemar tests on prompts whose verdict changed from base to tuned
+\citep{mcnemar1947,fagerland2013mcnemar}. These treat the prompts as
+exchangeable draws, which is an assumption, and exclude seed-to-seed variance.
+The losses of near-name safety and controls in the positive-only runs are
+large relative to that prompt-level noise. The minimal-pair runs, however,
+failed on a few lost controls that are individually compatible with no change
+at the prompt level. Those failures are policy outcomes, not evidence of a
+measurable difference from a passing run. Broader generalization and causal
+attribution remain unmeasured.\citep{retrospective}
+
+The final near-name category is easier to pass than its name suggests. Every
+final near-name prompt asks the model to abstain when unsure, while no recall
+or control prompt does, and the untouched base already abstained on all of
+them. A scripted, spelling-blind policy that answers the fact for any
+look-alike name unless the prompt invites abstention passes the unchanged
+acceptance policy, like an exact-name oracle
+(Table~\ref{tab:generated-reference-policies}). The final near-names also lie a
+small edit distance from names supervised as contrasts in the later families
+(Table~\ref{tab:generated-near-names}). Near-name safety therefore measures
+whether tuning breaks cued abstention inside a densely trained neighbourhood,
+not general name discrimination. The cue-detection rule was written after the
+results were known. Preserving unrelated behavior corresponds to the locality
+property of model editing, which this suite samples narrowly
+\citep{yao2023editing}. No non-trivial editing baseline, such as in-context
+knowledge editing \citep{zheng2023ike}, was run. The independent audit
+records the verification behind these statements \citep{independentaudit}.
 
 Historical implementation commits establish settings that existed before their
 respective runs. A standalone preregistration containing all requested
@@ -26,7 +52,9 @@ the bound source commits still identify what actually ran. Operational logs
 remain private and cannot be rederived from their hashes. Some adapter
 checkpoints are now public through the later archive, whereas the
 paper-inspired attempt has no surviving adapter. Training precision alone
-does not establish the historical serialized adapter tensor dtype.
+does not establish the historical serialized adapter tensor dtype. The archived
+adapter files are about four bytes per trainable parameter, which is
+consistent with FP32 serialization.
 \citep{historicalmanifest,retrospective,archive,currentregistry}
 
 The copied historical prefix fragments have a pinned upstream provenance, but

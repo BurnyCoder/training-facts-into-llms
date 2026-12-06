@@ -447,3 +447,146 @@ def test_hub_adapter_only_adds_explicit_documents_and_uses_anonymous_reads(proje
     assert {operation.path_in_repo for operation in upload["operations"]} == set(repository.files)
     assert all(isinstance(operation, huggingface_hub.CommitOperationAdd) for operation in upload["operations"])
     assert all(isinstance(operation.path_or_fileobj, bytes) for operation in upload["operations"])
+
+
+NEW_EDITION = "audit-2026-12-05"
+
+
+def _edition_project(tmp_path, edition):
+    """Commit harmless fixtures for any registered edition's inputs."""
+    from training_facts_into_llms.documentation_editions import EDITIONS, contract_path
+
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    contract = tmp_path / contract_path(edition)
+    contract.parent.mkdir(parents=True)
+    contract.write_bytes((ROOT / contract_path(edition)).read_bytes())
+    spec = EDITIONS[edition]
+    for source in (*spec.documents, *([spec.summary] if spec.summary else [])):
+        path = tmp_path / source
+        path.parent.mkdir(parents=True, exist_ok=True)
+        readme = Path(*[".."] * (len(Path(source).parts) - 1), "README.md").as_posix()
+        path.write_bytes(
+            b"%PDF-1.4\nfixture\n" if path.suffix == ".pdf"
+            else f"# Public document\n\n[Repository]({readme})\n".encode()
+        )
+    (tmp_path / ".gitignore").write_text("artifacts/\nlogs/\n.cache/\n.env\n")
+    (tmp_path / "README.md").write_text("# Fixture repository\n")
+    subprocess.run(["git", "add", "."], cwd=tmp_path, check=True)
+    subprocess.run(
+        ["git", "-c", "user.name=Test", "-c", "user.email=test@example.com",
+         "commit", "-qm", "Public fixtures"], cwd=tmp_path, check=True,
+    )
+    return tmp_path
+
+
+def test_edition_registry_drives_cli_choices_and_keeps_the_first_edition():
+    from training_facts_into_llms.documentation_editions import EDITIONS, contract_path
+
+    assert list(EDITIONS) == [EDITION, NEW_EDITION]
+    assert SOURCE_DOCUMENTS == EDITIONS[EDITION].documents
+    assert CONTRACT_PATH == contract_path(EDITION)
+    action = next(
+        action
+        for subparsers in cli.build_parser()._subparsers._group_actions
+        for name, parser in subparsers.choices.items() if name == "publish-docs"
+        for action in parser._actions if action.dest == "edition"
+    )
+    assert tuple(action.choices) == tuple(EDITIONS)
+
+
+def test_first_edition_commit_message_and_readme_addendum_are_unchanged(project):
+    plan = prepare_documentation(project, EDITION)
+    for repository in plan.repositories:
+        assert repository.commit_message == (
+            "Add reviewed documentation edition audit-2026-10-29"
+        )
+        addendum = repository.files["README.md"].split(b"\n\n## Documentation revision:")[1]
+        assert addendum.endswith(b".pdf)\n")
+        assert b"Independent audit" not in addendum
+
+
+def test_audit_edition_stages_review_and_generated_summary(tmp_path):
+    from training_facts_into_llms.documentation_editions import EDITIONS
+
+    project = _edition_project(tmp_path, NEW_EDITION)
+    spec = EDITIONS[NEW_EDITION]
+    plan = prepare_documentation(project, NEW_EDITION)
+    assert len(plan.repositories) == 2
+    for index, repository in enumerate(plan.repositories):
+        expected = {
+            f"documentation/{NEW_EDITION}/{Path(source).name}"
+            for source in (*spec.shared_documents, spec.pdfs[index])
+        }
+        assert set(repository.files) == expected | {"README.md", ".gitattributes"}
+        assert repository.commit_message == (
+            f"Add reviewed documentation edition {NEW_EDITION}"
+        )
+        readme = repository.files["README.md"].decode()
+        assert f"## Documentation revision: {NEW_EDITION}" in readme
+        summary = readme.split(f"## Documentation revision: {NEW_EDITION}")[1]
+        # The generated summary's relative link becomes an immutable source link.
+        assert "[Repository](https://github.com/BurnyCoder/training-facts-into-llms/blob/" in summary
+        assert "[Immutable source document]" not in summary.split(".pdf)\n")[1]
+        assert spec.summary in repository.sources
+        assert repository.files[".gitattributes"].endswith(
+            f"documentation/{NEW_EDITION}/{Path(spec.pdfs[index]).name} "
+            "filter=lfs diff=lfs merge=lfs -text\n".encode()
+        )
+
+
+def test_audit_edition_parents_are_the_first_edition_publication():
+    """The new parent snapshot must be exactly what the first edition published."""
+    from training_facts_into_llms.documentation_editions import contract_path
+
+    contract = json.loads((ROOT / contract_path(NEW_EDITION)).read_text())
+    receipt = json.loads(
+        (ROOT / "reports/documentation-revisions" / EDITION / "receipt.json").read_text()
+    )
+    for entry, published in zip(
+        contract["repositories"], receipt["repositories"], strict=True
+    ):
+        assert entry["repo_id"] == published["repo_id"]
+        assert entry["parent_commit"] == published["revision"]
+        assert set(entry["tree"]) == set(published["unchanged_objects"]) | set(
+            published["files"]
+        )
+        for path, metadata in published["unchanged_objects"].items():
+            assert entry["tree"][path] == metadata
+        assert entry["readme_sha256"] == published["files"]["README.md"]
+        assert entry["gitattributes_sha256"] == published["files"][".gitattributes"]
+
+
+def test_edition_rejects_documents_that_share_a_staged_name():
+    from training_facts_into_llms.documentation_editions import DocumentationEdition
+
+    with pytest.raises(ValueError, match="name"):
+        DocumentationEdition(
+            shared_documents=("reports/README.md", "docs/README.md"),
+            pdfs=("a.pdf", "b.pdf"),
+        )
+
+
+def test_first_edition_restages_byte_identically_from_its_receipt_commit(tmp_path):
+    """Current code must reproduce every file the admitted first-edition receipt bound."""
+    receipt = json.loads(
+        (ROOT / "reports/documentation-revisions" / EDITION / "receipt.json").read_text()
+    )
+    clone = tmp_path / "clone"
+    subprocess.run(
+        ["git", "clone", "-q", "--shared", "--no-checkout", str(ROOT), str(clone)],
+        check=True,
+    )
+    subprocess.run(
+        ["git", "-c", "advice.detachedHead=false", "checkout", "-q",
+         receipt["source_commit"]],
+        cwd=clone, check=True,
+    )
+    plan = prepare_documentation(clone, EDITION)
+    for repository, published in zip(
+        plan.repositories, receipt["repositories"], strict=True
+    ):
+        assert {
+            path: hashlib.sha256(raw).hexdigest()
+            for path, raw in repository.files.items()
+        } == published["files"]
+        assert repository.sources == published["sources"]

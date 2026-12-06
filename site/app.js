@@ -125,6 +125,64 @@ function renderTables() {
   byId("filter-status").textContent = `Showing ${runs.length} of ${dataset.runs.length} registered recipes. Select a recipe name to inspect its records.`;
 }
 
+function percent(value) {
+  return `${Math.round(value * 100)}%`;
+}
+
+function pValue(value) {
+  return Number(value.toPrecision(2)).toString();
+}
+
+function simpleTable(label, headers, rows) {
+  const scroller = element("div", undefined, "table-scroll");
+  scroller.tabIndex = 0;
+  scroller.setAttribute("aria-label", `${label}; scroll horizontally on small screens`);
+  const table = element("table");
+  table.append(element("caption", label));
+  const head = element("tr");
+  for (const header of headers) {
+    const cell = element("th", header);
+    cell.scope = "col";
+    head.append(cell);
+  }
+  const thead = element("thead");
+  thead.append(head);
+  const body = element("tbody");
+  for (const cells of rows) {
+    const row = element("tr");
+    cells.forEach((text, index) => {
+      const cell = element(index === 0 ? "th" : "td", text);
+      if (index === 0) cell.scope = "row";
+      row.append(cell);
+    });
+    body.append(row);
+  }
+  table.append(thead, body);
+  scroller.append(table);
+  return scroller;
+}
+
+function renderStatistics() {
+  const statistics = dataset.statistics;
+  const target = byId("uncertainty-tables");
+  target.replaceChildren();
+  if (!statistics) return;
+  const metrics = ["recall", "specificity", "retention"];
+  const cues = statistics.diagnostics.cue_counts;
+  byId("cue-summary").textContent = `Abstention instructions appear in ${cues.near_name_negative.cued}/${cues.near_name_negative.total} near-name prompts, ${cues.fact_recall.cued}/${cues.fact_recall.total} recall prompts, and ${cues.common_knowledge.cued}/${cues.common_knowledge.total} knowledge-control prompts.`;
+  const visible = new Set(visibleRuns().map((run) => run.id));
+  const rows = statistics.uncertainty.filter((row) => visible.has(row.run));
+  const byRun = new Map();
+  for (const row of rows) {
+    if (!byRun.has(row.run)) byRun.set(row.run, { label: row.label, cells: {} });
+    byRun.get(row.run).cells[row.metric] = `${row.tuned_passed}/${row.total} [${percent(row.tuned_interval[0])}–${percent(row.tuned_interval[1])}]; +${row.gains}/−${row.losses}, p = ${pValue(row.exact_p)}`;
+  }
+  target.append(simpleTable("Tuned scores with 95% Wilson intervals and paired McNemar tests", ["Recipe", ...metrics.map((key) => metricLabels[key])], [...byRun.values()].map((entry) => [entry.label, ...metrics.map((key) => entry.cells[key])])));
+  const study = byId("study-filter").value;
+  const policies = statistics.reference_policies.filter((row) => study === "all" || row.study === study);
+  target.append(simpleTable("Scripted no-training policies scored like the trained adapters", ["Policy", "Study", ...metrics.map((key) => metricLabels[key]), "Accepted"], policies.map((row) => [row.description.replaceAll("`", ""), row.study_label, ...metrics.map((key) => fraction(row[key])), row.accepted ? "yes" : "no"])));
+}
+
 function renderLoss(run) {
   const hasLoss = run.history.some((point) => point.loss !== undefined || point.eval_loss !== undefined);
   byId("loss-figure").hidden = !hasLoss;
@@ -220,6 +278,7 @@ function updateFilters(resetRecipe = false) {
   const run = runs.find((item) => item.id === selectedRun?.id) || runs.find((item) => item.id === "qwen38_minimal_bf16") || runs.find((item) => item.tuned) || runs[0];
   selectRun(run);
   renderTables();
+  renderStatistics();
 }
 
 async function initialize() {

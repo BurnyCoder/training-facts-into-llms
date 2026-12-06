@@ -22,6 +22,7 @@ from dotenv import dotenv_values
 
 from training_facts_into_llms.archive_inventory import UploadMode
 from training_facts_into_llms.config import DEFAULT_MODEL_ID, RunConfig
+from training_facts_into_llms.documentation_editions import EDITIONS
 from training_facts_into_llms.logging_utils import EventLogger, timestamp_id
 
 # Only these public settings may move from `.env` or the shell into RunConfig.
@@ -87,7 +88,7 @@ def build_parser() -> argparse.ArgumentParser:
     documentation = commands.add_parser(
         "publish-docs", help="Stage or publish the reviewed additive documentation edition."
     )
-    documentation.add_argument("--edition", required=True, choices=("audit-2026-10-29",))
+    documentation.add_argument("--edition", required=True, choices=tuple(EDITIONS))
     documentation.add_argument("--upload", choices=("off", "on"), default="off")
     # Preflight loads and inspects the model but never generates or trains.
     preflight = commands.add_parser(

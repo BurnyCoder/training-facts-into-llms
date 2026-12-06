@@ -29,6 +29,32 @@ def test_recipe_values_are_read_from_historical_sources_and_bound_results():
     assert paper["gradient_accumulation_steps"] == 26
     assert paper["selection_policy"] == "final_epoch"
     assert data["recipes"]["qwen38_minimal_bf16"]["train_rows"] == 56
+    minimal = data["recipes"]["minimal_pair_primary"]
+    qwen = data["recipes"]["qwen38_minimal_bf16"]
+    assert minimal["selection_formula"] == "behavior_score + 0.25 / (1 + eval_loss)"
+    assert qwen["selection_formula"] == (
+        "behavior_score + (0.5 * min_category_rate_increment) / (1 + eval_loss)"
+    )
+    assert (minimal["scoring_plugin"], minimal["baseline_audit"]) == (None, False)
+    assert qwen["scoring_plugin"] == (
+        "training_facts_into_llms.qwen38_scoring:create_qwen38_plugin"
+    )
+    assert qwen["baseline_audit"] is True
+    assert data["recipes"]["primary"]["selection_formula"] is None
+
+
+def test_recipe_difference_table_shows_every_changed_factor():
+    data = load_results(ROOT)
+    details = load_publication_data(ROOT, data)
+    tables = publication_files(ROOT, data, details)[
+        "papers/qwen38-minimal/generated/tables.tex"
+    ].decode()
+    start = tables.index("tab:generated-recipe-differences")
+    table = tables[start : tables.index(r"\end{longtable}", start)]
+    for field in ("Selection tie-break", "Scorer", "Baseline audit"):
+        assert field in table
+    assert "0.25" in table and "min" in table
+    assert "qwen38" in table and "built-in" in table
 
 
 def test_all_publications_are_deterministic_and_preserve_missing_measurements():

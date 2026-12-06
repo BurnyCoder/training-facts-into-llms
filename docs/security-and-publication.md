@@ -24,6 +24,25 @@ it cannot resume or rewrite a historical attempt. The CLI requires an exact
 preset ID, and a `run` with any behavior-changing TOML overlay or `--set`
 override requires a distinct lowercase `--name`.
 
+### Commit reachability
+
+Receipts, tests, papers, and Hub cards cite exact Git commit IDs. On 2026-11-07,
+`origin/main` was force-pushed with rewritten commits after `8ce283a`. The
+rewrite removed GPG signatures and kept trees, authors, and messages, but every
+later commit ID changed. The cited commits were then reachable only from the
+old tip `a5ffd03`. Fresh clones and CI failed their `git show <commit>`
+provenance checks as a result.
+
+The repair is additive:
+- the annotated tag `history/pre-2026-11-07-main` points at `a5ffd03`;
+- merge `1ee7302`, which landed on `main` through PR #52, has that commit as
+  its second parent and keeps the current tree (`git merge -s ours`).
+
+The old commits are therefore ancestors of `main` again, and ancestry checks
+such as `git merge-base --is-ancestor` succeed. Never force-push `main` or
+delete that tag. A history rewrite invalidates every commit-pinned provenance
+link even when the trees are identical.
+
 ## Configuration and trusted code
 
 Scientific settings are source-controlled TOML under `configs/experiments/`.
@@ -172,6 +191,17 @@ Collections, historical manifests, or paper artifacts.
 
 ## Documentation edition publication
 
+Documentation editions are registered in
+[`documentation_editions.py`](../src/training_facts_into_llms/documentation_editions.py).
+Each edition has:
+- a fixed list of committed input documents;
+- one PDF per destination;
+- an optional generated README summary;
+- one reviewed contract, `configs/documentation/<edition>.json`.
+
+The CLI offers only registered editions. Every edition follows the rules below;
+the first edition is described concretely.
+
 The source-registered `audit-2026-10-29` edition is a documentation update using
 existing evidence. It targets only the historical evidence dataset and the
 completed Qwen3.8 adapter repository recorded in
@@ -227,6 +257,22 @@ SHA-256 digests. It compares full repository trees before and after the update:
 untouched paths must retain Git blob identities, sizes, and LFS object hashes
 where present. This is **document-byte and repository-object verification**.
 It performs no model load, adapter download, generation, or new smoke test.
+
+The `audit-2026-12-05` edition stages:
+- the [independent audit](../reports/reviews/2026-12-05-independent-audit.md);
+- the regenerated combined summary;
+- the instruction audit;
+- each study's rebuilt PDF under `documentation/audit-2026-12-05/`.
+
+Its README addendum appends the generated
+[audit summary](../reports/reviews/generated/model-card-addendum.md), with
+relative links rewritten to commit-pinned GitHub sources.
+
+Its contract's parent snapshots are the commits that the first edition's
+receipt records. A test checks the README, attributes, and preserved object
+identities in that contract against the receipt. The edition runs with the same
+`off` and `on` commands, with `--edition audit-2026-12-05`, and writes its own
+receipt.
 
 Each invocation writes its staging and sanitized receipt under ignored
 `artifacts/documentation-publication/<UTC timestamp>-publish-docs/`:

@@ -271,7 +271,27 @@ def validate_experiment_data(
         for right in purposes[index + 1 :]:
             if prompts_by_purpose[left] & prompts_by_purpose[right]:
                 raise ValueError(f"Dataset prompts overlap {left} and {right}")
-    if experiment.config.source.family == "qwen38_fact_edit":
+    family = experiment.config.source.family
+    if family in {"semantic_specificity", "minimal_pair"}:
+        # Registry runs get the same entity gates as the historical runner.
+        splits = bundle.split_records
+        _validate_contrast_entity_isolation(
+            splits["contrast"],
+            splits["validation"],
+            splits["evaluation"],
+            supervised=[*bundle.train, *bundle.validation],
+        )
+        if family == "minimal_pair":
+            _validate_minimal_pairs(
+                DataBundle(
+                    fact_training=splits["fact_training"],
+                    contrast=splits["contrast"],
+                    rehearsal=splits["rehearsal"],
+                    validation=splits["validation"],
+                    evaluation=splits["evaluation"],
+                )
+            )
+    if family == "qwen38_fact_edit":
         _validate_qwen38_experiment_data(bundle, experiment)
     counts = {name: len(records) for name, records in bundle.split_records.items()}
     counts.update(
@@ -817,6 +837,49 @@ def _validate_minimal_pairs(bundle: DataBundle) -> None:
             )
 
 
+def _validate_contrast_entity_isolation(
+    contrast: list[dict[str, Any]],
+    validation: list[dict[str, Any]],
+    evaluation: list[dict[str, Any]],
+    *,
+    supervised: list[dict[str, Any]],
+) -> None:
+    """Keep close-name entities unique, split-disjoint, and out of supervised text."""
+    # Override data can omit metadata; report it as invalid data, not a KeyError.
+    close_names = [
+        *contrast,
+        *(r for r in (*validation, *evaluation) if r["category"] == "near_name_negative"),
+    ]
+    if not all(isinstance(record.get("entity"), str) for record in close_names):
+        raise ValueError("close-name records must declare a string entity")
+    # All close-name entities must be unique and held out across data roles.
+    contrast_entities = {record["entity"].casefold() for record in contrast}
+    validation_entities = {
+        record["entity"].casefold()
+        for record in validation
+        if record["category"] == "near_name_negative"
+    }
+    evaluation_entities = {
+        record["entity"].casefold()
+        for record in evaluation
+        if record["category"] == "near_name_negative"
+    }
+    if len(contrast_entities) != len(contrast):
+        raise ValueError("contrast entities must be unique")
+    if contrast_entities & validation_entities:
+        raise ValueError("contrast entities overlap validation")
+    if contrast_entities & evaluation_entities:
+        raise ValueError("contrast entities overlap final evaluation")
+    if validation_entities & evaluation_entities:
+        raise ValueError("validation entities overlap final evaluation")
+    # Metadata checks are insufficient if a final entity leaks into another prompt.
+    supervised_prompt_words = set().union(
+        *(_normalized_words(_message_content(record["prompt"])) for record in supervised)
+    )
+    if evaluation_entities & supervised_prompt_words:
+        raise ValueError("final evaluation entities appear in supervised prompts")
+
+
 def validate_data_bundle(bundle: DataBundle) -> dict[str, int]:
     """Validate counts, schemas, identities, and train/eval isolation."""
     # Validate each training role under its distinct semantic invariant.
@@ -853,36 +916,12 @@ def validate_data_bundle(bundle: DataBundle) -> dict[str, int]:
     prompts = [normalize_prompt(record["prompt"]) for record in all_records]
     if len(prompts) != len(set(prompts)):
         raise ValueError("prompts must not overlap across any split")
-    # All close-name entities must be unique and held out across data roles.
-    contrast_entities = {record["entity"].casefold() for record in bundle.contrast}
-    validation_entities = {
-        record["entity"].casefold()
-        for record in bundle.validation
-        if record["category"] == "near_name_negative"
-    }
-    evaluation_entities = {
-        record["entity"].casefold()
-        for record in bundle.evaluation
-        if record["category"] == "near_name_negative"
-    }
-    if len(contrast_entities) != len(bundle.contrast):
-        raise ValueError("contrast entities must be unique")
-    if contrast_entities & validation_entities:
-        raise ValueError("contrast entities overlap validation")
-    if contrast_entities & evaluation_entities:
-        raise ValueError("contrast entities overlap final evaluation")
-    if validation_entities & evaluation_entities:
-        raise ValueError("validation entities overlap final evaluation")
-    # Metadata checks are insufficient if a final entity leaks into another prompt.
-    supervised_prompt_words = set().union(
-        *(
-            _normalized_words(_message_content(record["prompt"]))
-            for record in [*bundle.train, *bundle.validation]
-        )
+    _validate_contrast_entity_isolation(
+        bundle.contrast,
+        bundle.validation,
+        bundle.evaluation,
+        supervised=[*bundle.train, *bundle.validation],
     )
-    leaked_final_entities = sorted(evaluation_entities & supervised_prompt_words)
-    if leaked_final_entities:
-        raise ValueError("final evaluation entities appear in supervised prompts")
     # Count validation separately from the final fixed regression suite.
     validation_categories = {
         category: sum(record["category"] == category for record in bundle.validation)

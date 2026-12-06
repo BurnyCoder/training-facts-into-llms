@@ -20,6 +20,7 @@ from typing import Any
 from urllib.parse import quote, unquote, urlsplit, urlunsplit
 
 from training_facts_into_llms.credentials import contains_credential_text
+from training_facts_into_llms.documentation_editions import EDITIONS, contract_path
 from training_facts_into_llms.logging_utils import EventLogger, timestamp_id
 from training_facts_into_llms.results import _safe_path
 from training_facts_into_llms.results_evidence import (
@@ -28,15 +29,10 @@ from training_facts_into_llms.results_evidence import (
     _source_revision,
 )
 
+# The first edition's names stay importable because its admitted receipt tests use them.
 EDITION = "audit-2026-10-29"
-CONTRACT_PATH = f"configs/documentation/{EDITION}.json"
-SOURCE_DOCUMENTS = (
-    "reports/INSTRUCTION_AUDIT.md",
-    "reports/ALL_EXPERIMENTS.md",
-    "docs/third-party-provenance.md",
-    "output/pdf/teaching-one-synthetic-fact-qwen35-revised.pdf",
-    "output/pdf/teaching-one-synthetic-fact-qwen38-minimal.pdf",
-)
+CONTRACT_PATH = contract_path(EDITION)
+SOURCE_DOCUMENTS = EDITIONS[EDITION].documents
 DESTINATIONS = (
     ("historical", "BurnyCoder/atemokoloporos-qwen3.5-0.8b-study-evidence", "dataset"),
     (
@@ -61,6 +57,7 @@ class DocumentationRepository:
     original_tree: dict[str, dict[str, Any]]
     files: dict[str, bytes]
     sources: dict[str, dict[str, str]]
+    commit_message: str
 
 
 @dataclass(frozen=True)
@@ -97,7 +94,9 @@ def _validate_tree(tree: Any) -> None:
             raise ValueError("invalid LFS object identity")
 
 
-def _project_markdown(root: Path, raw: bytes, source: str, revision: str) -> bytes:
+def _project_markdown(
+    root: Path, raw: bytes, source: str, revision: str, *, header: bool = True,
+) -> bytes:
     """Keep relative document links usable through their immutable GitHub source."""
     source_url = f"{_GITHUB}{revision}/{source}"
     text = raw.decode("utf-8")
@@ -137,17 +136,20 @@ def _project_markdown(root: Path, raw: bytes, source: str, revision: str) -> byt
             line = re.sub(r"(!?\[[^\]\n]*\]\()([^\s)]+)(\))", destination, line)
             line = re.sub(r"^(\s{0,3}\[[^\]]+\]:\s+)(\S+)(.*)$", destination, line)
         projected.append(line)
-    return (f"[Immutable source document]({source_url})\n\n" + "".join(projected)).encode()
+    prefix = f"[Immutable source document]({source_url})\n\n" if header else ""
+    return (prefix + "".join(projected)).encode()
 
 
 def prepare_documentation(root: Path, edition: str) -> DocumentationPlan:
     """Validate committed inputs without reading .env, creating files, or networking."""
-    if edition != EDITION:
+    if edition not in EDITIONS:
         raise ValueError("unknown documentation edition")
+    spec = EDITIONS[edition]
     root = root.resolve()
-    raw_contract = _read_evidence_file(root, CONTRACT_PATH)
-    _source_revision(root, CONTRACT_PATH, raw_contract)
-    contract = _parse_json(raw_contract, CONTRACT_PATH)
+    contract_file = contract_path(edition)
+    raw_contract = _read_evidence_file(root, contract_file)
+    _source_revision(root, contract_file, raw_contract)
+    contract = _parse_json(raw_contract, contract_file)
     if set(contract) != {"schema_version", "edition", "repositories"}:
         raise ValueError("unexpected documentation contract fields")
     if contract["schema_version"] != 1 or contract["edition"] != edition:
@@ -161,7 +163,7 @@ def prepare_documentation(root: Path, edition: str) -> DocumentationPlan:
         raise ValueError("invalid documentation source commit")
     sources: dict[str, dict[str, str]] = {}
     documents = {}
-    for source in SOURCE_DOCUMENTS:
+    for source in spec.documents:
         raw = _read_evidence_file(root, source)
         revision = _source_revision(root, source, raw)
         sources[source] = {"sha256": hashlib.sha256(raw).hexdigest(), "revision": revision}
@@ -171,6 +173,12 @@ def prepare_documentation(root: Path, edition: str) -> DocumentationPlan:
             if not raw.startswith(b"%PDF-"):
                 raise ValueError("documentation PDF is invalid")
             documents[source] = raw
+    summary = b""
+    if spec.summary is not None:
+        raw = _read_evidence_file(root, spec.summary)
+        revision = _source_revision(root, spec.summary, raw)
+        sources[spec.summary] = {"sha256": hashlib.sha256(raw).hexdigest(), "revision": revision}
+        summary = b"\n" + _project_markdown(root, raw, spec.summary, revision, header=False)
     repositories = []
     for index, (entry, identity) in enumerate(zip(contract["repositories"], DESTINATIONS, strict=True)):
         if set(entry) != {
@@ -193,7 +201,7 @@ def prepare_documentation(root: Path, edition: str) -> DocumentationPlan:
             }:
                 raise ValueError("original documentation text object differs")
         readme = entry["readme"].encode()
-        selected = (*SOURCE_DOCUMENTS[:3], SOURCE_DOCUMENTS[3 + index])
+        selected = (*spec.shared_documents, spec.pdfs[index])
         files = {
             f"documentation/{edition}/{Path(source).name}": documents[source]
             for source in selected
@@ -215,13 +223,17 @@ def prepare_documentation(root: Path, edition: str) -> DocumentationPlan:
             "They do not replace the original reports, model objects, acceptance "
             "decisions, or publication receipts.\n\n" + links + "\n"
         )
-        files["README.md"] = readme + addendum.encode()
+        files["README.md"] = readme + addendum.encode() + summary
         if contains_credential_text(files["README.md"].decode()):
             raise ValueError("credential-shaped content in README projection")
         repositories.append(DocumentationRepository(
             label=entry["label"], repo_id=entry["repo_id"], repo_type=entry["repo_type"],
             parent_commit=entry["parent_commit"], original_tree=entry["tree"], files=files,
-            sources={source: sources[source] for source in selected},
+            sources={
+                source: sources[source]
+                for source in (*selected, *([spec.summary] if spec.summary else []))
+            },
+            commit_message=f"Add reviewed documentation edition {edition}",
         ))
     return DocumentationPlan(commit, hashlib.sha256(raw_contract).hexdigest(), tuple(repositories))
 

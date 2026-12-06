@@ -59,8 +59,16 @@
           <div id="study-tables"></div>
         </section>
 
+        <section class="uncertainty" aria-labelledby="uncertainty-title">
+          <p class="eyebrow">02 / Uncertainty and suite diagnostics</p>
+          <h2 id="uncertainty-title">How much can one run on this suite tell us?</h2>
+          <p class="quiet">Intervals are 95% Wilson score intervals over the fixed final prompts of one run; p-values are two-sided exact McNemar tests on prompts that changed from the untouched base. They do not measure seed-to-seed variance. Scripted policies involve no training and use each study’s unchanged scorer and acceptance plugin.</p>
+          <p id="cue-summary"></p>
+          <div id="uncertainty-tables"></div>
+        </section>
+
         <section id="run-detail" class="run-detail" aria-labelledby="run-title">
-          <p class="eyebrow">02 / Inspect a recipe</p>
+          <p class="eyebrow">03 / Inspect a recipe</p>
           <div class="section-heading"><h2 id="run-title"></h2><span id="run-status" class="badge"></span></div>
           <p id="run-identity" class="identity"></p>
           <p id="run-explanation"></p>
@@ -85,16 +93,16 @@
       </div>
 
       <section class="limitations" aria-labelledby="limitations-title">
-        <p class="eyebrow">03 / Interpretation</p><h2 id="limitations-title">What the evidence can tell us</h2>
+        <p class="eyebrow">04 / Interpretation</p><h2 id="limitations-title">What the evidence can tell us</h2>
         <div class="two-columns">
           <div><h3>A result on a fixed regression suite</h3><p>Final prompts were kept out of training and checkpoint selection. Aggregate outcomes informed later recipe design, so this suite is not a pristine research holdout. The accepted Qwen3.8 result is a single-run finding.</p></div>
-          <div><h3>Controls are prompt categories</h3><p>Near-name and common-knowledge prompts test specificity and retention. No random-control model runs, isolated ablations, or seed-replication results are recorded. Recipe changes do not establish which ingredient caused an improvement.</p></div>
-          <div><h3>Missing results stay missing</h3><p>An interrupted attempt has no final tuned evaluation. Deferred recipes were not run. Neither is counted as a successful or failed completed evaluation. There are no reward curves or replication-based uncertainty intervals to plot.</p></div>
+          <div><h3>Controls are prompt categories</h3><p>Near-name and common-knowledge prompts test specificity and retention. No random-control model runs, isolated ablations, or seed-replication results are recorded. Recipe changes do not establish which ingredient caused an improvement. Every final near-name prompt also invites abstention, so the suite cannot separate name discrimination from following that instruction.</p></div>
+          <div><h3>Missing results stay missing</h3><p>An interrupted attempt has no final tuned evaluation. Deferred recipes were not run. Neither is counted as a successful or failed completed evaluation. There are no reward curves or replication-based (seed) uncertainty intervals; the intervals shown cover prompt sampling within one run.</p></div>
           <div><h3>Acceptance and publication are different</h3><p>Archived historical adapters retain their failed or inconclusive labels. A public adapter’s availability or a successful chat does not create a new acceptance result.</p></div>
         </div>
       </section>
       <section id="evidence" class="evidence" aria-labelledby="evidence-title">
-        <p class="eyebrow">04 / Trace the result</p><h2 id="evidence-title">Evidence and methods</h2>
+        <p class="eyebrow">05 / Trace the result</p><h2 id="evidence-title">Evidence and methods</h2>
         <p>This page is generated from checked-in, hash-verified evidence. It does not run a model or collect analytics. Follow the source links to inspect the underlying records.</p>
         <ul class="reading-links">
           <li><a href="https://github.com/BurnyCoder/training-facts-into-llms/blob/main/reports/ALL_EXPERIMENTS.md">Combined experiment inventory</a></li>

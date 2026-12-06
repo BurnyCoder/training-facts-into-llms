@@ -102,7 +102,7 @@ Availability below is the receipt-recorded publication event, with immutable ada
 - [Interactive explorer](https://burnycoder.github.io/training-facts-into-llms/) exposes complete paired outputs and recorded loss curves.
 - [Generated charts and reproducibility](../docs/reproducing-experiments.md#rebuild-and-inspect-public-results) explain the offline regeneration boundary.
 
-The fixed final suite is training-disjoint but was reused across recipe design. Scores are descriptive and do not establish population uncertainty, statistical significance, or isolated causal effects. No confidence interval is invented from a single training seed.
+The fixed final suite is training-disjoint but was reused across recipe design. Each recipe ran once, so seed-to-seed variance is unmeasured and recipe differences are not isolated causal effects. Prompt-level 95% Wilson intervals, paired exact McNemar tests, scripted no-training reference policies, and near-name diagnostics are generated in the [README](../README.md#uncertainty-and-what-the-final-suite-can-identify) and audited in the [independent review](reviews/2026-12-05-independent-audit.md).
 
 ## Audit and active papers
 

@@ -167,12 +167,71 @@ def _historical_recipe(
         "lora_dropout": lora["lora_dropout"],
         "lora_bias": lora["bias"],
         "selection_policy": selection,
+        "selection_formula": recipe.get("selection_formula"),
+        # Historical runs predate scoring plugins and the pre-optimizer audit.
+        "scoring_plugin": None,
+        "baseline_audit": False,
         "stop_on_perfect": recipe.get("stop_on_perfect_validation", False),
         "trainable_parameters": training.get("trainable_parameters"),
         "target_module_count": training.get("target_module_count"),
         "runtime_seconds": training.get("metrics", {}).get("train_runtime"),
         "data_source": f"{REPOSITORY}/tree/{revision}/data",
     }
+
+
+def _bound_rows(root: Path, revision: str, path: str, sha256: str) -> list[dict]:
+    """Return the JSONL rows of one committed data file after its hash verifies."""
+    raw = _blob(root, revision, path)
+    if hashlib.sha256(raw).hexdigest() != sha256:
+        raise ValueError("supervised data hash mismatch")
+    return [json.loads(line) for line in raw.splitlines() if line.strip()]
+
+
+def supervised_prompts(root: Path) -> dict[str, dict[str, Any]]:
+    """Return every model-visible non-final prompt, grouped by shared data bundle.
+
+    Recipes that trained on byte-identical files form one family, labelled by
+    their joined experiment IDs, with each split's SHA-256. Final-suite files are
+    excluded; validation and locality rows stay in, labelled by split, because
+    they reached the model during training or checkpoint selection.
+    """
+    reader = _Evidence(root)
+    bundles: dict[tuple, tuple[list[str], str, list[dict]]] = {}
+
+    def add(name: str, revision: str, files: list[dict]) -> None:
+        kept = [f for f in files if Path(f["path"]).stem != "eval"]
+        key = tuple(sorted((f["path"], f["sha256"]) for f in kept))
+        if key in bundles:
+            bundles[key][0].append(name)
+            return
+        bundles[key] = ([name], revision, kept)
+
+    for attempt in reader.json("reports/manifest.json")["attempts"]:
+        add(attempt["name"], attempt["source"]["commit"], attempt["data_files"])
+    qwen_manifest = reader.json("reports/qwen38/manifest.json")
+    bound = {entry["path"]: entry["sha256"] for entry in qwen_manifest["files"]}
+    run = qwen_manifest["runs"][0]
+    path = "reports/qwen38/runs/" + run["run_id"] + "/evaluation.json"
+    config = reader.json(path, bound[path])["configuration"]["experiment"]
+    data = config["configuration"]["data"]
+    add(
+        run["experiment_id"],
+        run["source_commit"],
+        [spec for spec in data.values() if spec["purpose"] != "final_evaluation"],
+    )
+    families = {}
+    for names, revision, files in bundles.values():
+        rows, hashes = [], {}
+        for binding in files:
+            split = Path(binding["path"]).stem.split("-")[0]
+            hashes[split] = binding["sha256"]
+            for row in _bound_rows(root, revision, binding["path"], binding["sha256"]):
+                turns = [m["content"] for m in row["prompt"] if m["role"] == "user"]
+                if len(turns) != 1:
+                    raise ValueError("supervised rows must hold one user turn")
+                rows.append({"prompt": turns[0], "split": split})
+        families[", ".join(names)] = {"runs": names, "files": hashes, "rows": rows}
+    return families
 
 
 def load_publication_data(root: Path, results: dict) -> dict[str, Any]:
@@ -245,6 +304,9 @@ def load_publication_data(root: Path, results: dict) -> dict[str, Any]:
         "training_composition": counts,
         "validation_rows": config["data"]["validation"]["count"],
         "selection_policy": config["checkpoint"]["selection_policy"],
+        "selection_formula": config["checkpoint"]["selection_formula"],
+        "scoring_plugin": config["scoring"]["plugin"],
+        "baseline_audit": config["runtime"]["baseline_audit_required"],
         "stop_on_perfect": config["checkpoint"]["stop_on_perfect"],
         "trainable_parameters": metadata["training"]["trainable_parameters"],
         "target_module_count": metadata["training"]["target_module_count"],
@@ -302,6 +364,7 @@ def load_publication_data(root: Path, results: dict) -> dict[str, Any]:
     }
     return {
         "recipes": recipes,
+        "supervised": supervised_prompts(root),
         "publications": publications,
         "qwen38_metadata": metadata,
         "qwen38_trajectory": trajectory,

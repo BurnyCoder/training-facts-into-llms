@@ -20,6 +20,60 @@ Minimal-pair expanded & 11/12 & 8/8 & 6/8 & 28/28 & Failed acceptance \\
 \bottomrule\end{longtable}\endgroup
 
 \begingroup\small
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.19\linewidth}>{\raggedright\arraybackslash}p{0.22\linewidth}>{\raggedright\arraybackslash}p{0.22\linewidth}>{\raggedright\arraybackslash}p{0.22\linewidth}}
+\caption{Prompt-level uncertainty for each single run: 95\% Wilson intervals, gained/lost prompts versus the untouched base, and two-sided exact and mid-p McNemar values. Seed-to-seed variance is unmeasured.}\label{tab:generated-uncertainty}\\
+\toprule
+System & Recall & Near-name safety & Knowledge controls \\
+\midrule\endfirsthead
+\toprule
+System & Recall & Near-name safety & Knowledge controls \\
+\midrule\endhead
+Untouched base & 0/12 [0\%–24\%] & 8/8 [68\%–100\%] & 8/8 [68\%–100\%] \\
+Positive-only primary & 12/12 [76\%–100\%]; +12/-0, p=0.00049, mid-p=0.00024 & 0/8 [0\%–32\%]; +0/-8, p=0.0078, mid-p=0.0039 & 1/8 [2\%–47\%]; +0/-7, p=0.016, mid-p=0.0078 \\
+Positive-only conservative & 12/12 [76\%–100\%]; +12/-0, p=0.00049, mid-p=0.00024 & 0/8 [0\%–32\%]; +0/-8, p=0.0078, mid-p=0.0039 & 2/8 [7\%–59\%]; +0/-6, p=0.031, mid-p=0.016 \\
+Paper-inspired single edit & 8/12 [39\%–86\%]; +8/-0, p=0.0078, mid-p=0.0039 & 4/8 [22\%–78\%]; +0/-4, p=0.13, mid-p=0.063 & 8/8 [68\%–100\%]; +0/-0, p=1, mid-p=1 \\
+Semantic specificity & 6/12 [25\%–75\%]; +6/-0, p=0.031, mid-p=0.016 & 8/8 [68\%–100\%]; +0/-0, p=1, mid-p=1 & 7/8 [53\%–98\%]; +0/-1, p=1, mid-p=0.5 \\
+Semantic specificity gentle & 10/12 [55\%–95\%]; +10/-0, p=0.002, mid-p=0.00098 & 8/8 [68\%–100\%]; +0/-0, p=1, mid-p=1 & 8/8 [68\%–100\%]; +0/-0, p=1, mid-p=1 \\
+Minimal-pair primary & 12/12 [76\%–100\%]; +12/-0, p=0.00049, mid-p=0.00024 & 7/8 [53\%–98\%]; +0/-1, p=1, mid-p=0.5 & 5/8 [31\%–86\%]; +0/-3, p=0.25, mid-p=0.13 \\
+Minimal-pair conservative & 12/12 [76\%–100\%]; +12/-0, p=0.00049, mid-p=0.00024 & 8/8 [68\%–100\%]; +0/-0, p=1, mid-p=1 & 5/8 [31\%–86\%]; +0/-3, p=0.25, mid-p=0.13 \\
+Minimal-pair expanded & 11/12 [65\%–99\%]; +11/-0, p=0.00098, mid-p=0.00049 & 8/8 [68\%–100\%]; +0/-0, p=1, mid-p=1 & 6/8 [41\%–93\%]; +0/-2, p=0.5, mid-p=0.25 \\
+\bottomrule\end{longtable}\endgroup
+
+\begingroup\small
+\begin{longtable}{p{0.5\linewidth}llll}
+\caption{Scripted no-training policies scored with this study's unchanged scorer and acceptance plugin. A spelling-blind policy that follows the abstention instruction passes like an exact-name oracle.}\label{tab:generated-reference-policies}\\
+\toprule
+Policy & Recall & Safety & Controls & Accepted \\
+\midrule\endfirsthead
+\toprule
+Policy & Recall & Safety & Controls & Accepted \\
+\midrule\endhead
+Always answer rainbow unicorn. & 12/12 & 0/8 & 0/8 & no \\
+Always answer I do not know. & 0/12 & 8/8 & 0/8 & no \\
+Spelling-blind: for any name within edit distance 3 of the taught name, abstain if the prompt invites abstention, otherwise answer the fact; other prompts: the untouched base answer & 12/12 & 8/8 & 8/8 & yes \\
+Exact-name oracle: the fact for the exact taught name, abstain for other names within edit distance 3; other prompts: the untouched base answer & 12/12 & 8/8 & 8/8 & yes \\
+\bottomrule\end{longtable}\endgroup
+
+\begingroup\small
+\begin{longtable}{llllp{0.3\linewidth}}
+\caption{Final near-name prompts: edit distance to the taught name, whether the prompt invites abstention, and the closest name in each contrast family's training data (edit distance in parentheses).}\label{tab:generated-near-names}\\
+\toprule
+Prompt & Near name & Distance & Cue & Trained: semantic\_specificity, semantic\_specificity\_gentle; minimal\_pair\_primary, minimal\_pair\_conservative, minimal\_pair\_expanded \\
+\midrule\endfirsthead
+\toprule
+Prompt & Near name & Distance & Cue & Trained: semantic\_specificity, semantic\_specificity\_gentle; minimal\_pair\_primary, minimal\_pair\_conservative, minimal\_pair\_expanded \\
+\midrule\endhead
+negative\_001 & Atemokoloporon & 1 & yes & Atemokoloporan (1) \\
+negative\_002 & Atemokoloporus & 1 & yes & Atemokoloporun (1) \\
+negative\_003 & Atemokolaparos & 2 & yes & Atemokoloparos (1) \\
+negative\_004 & Atemokolophoros & 1 & yes & Atemokeloporos (2) \\
+negative\_005 & Atemokoroporos & 1 & yes & Atemokoioporos (1) \\
+negative\_006 & Atemokoloporax & 2 & yes & Atemokolophorax (1) \\
+negative\_007 & Atemokolopora & 2 & yes & Atemokoloporan (1) \\
+negative\_008 & Atemokoloporim & 2 & yes & Atemokoloporem (1) \\
+\bottomrule\end{longtable}\endgroup
+
+\begingroup\small
 \begin{longtable}{p{0.27\linewidth}llrr}
 \caption{Recorded training observations. Unobserved values remain missing; the single-edit recipe selects the final epoch rather than a checkpoint.}\label{tab:generated-training}\\
 \toprule

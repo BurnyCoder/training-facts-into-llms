@@ -647,12 +647,15 @@ z
    <text style="font-size: 9px; font-family: 'DejaVu Sans'; fill: #25384a" transform="translate(669.6 301.058438)">  its only run.</text>
   </g>
   <g id="text_73">
-   <text style="font-size: 8.5px; font-family: 'DejaVu Sans'; fill: #ad6848" transform="translate(669.6 343.635469)">Limits: one run per recipe; no</text>
-   <text style="font-size: 8.5px; font-family: 'DejaVu Sans'; fill: #ad6848" transform="translate(669.6 355.535469)">seed replications, random-control</text>
-   <text style="font-size: 8.5px; font-family: 'DejaVu Sans'; fill: #ad6848" transform="translate(669.6 367.825273)">runs, or isolated ablations. The</text>
-   <text style="font-size: 8.5px; font-family: 'DejaVu Sans'; fill: #ad6848" transform="translate(669.6 380.158906)">final suite informed later</text>
-   <text style="font-size: 8.5px; font-family: 'DejaVu Sans'; fill: #ad6848" transform="translate(669.6 391.235469)">recipes, so it is a regression</text>
-   <text style="font-size: 8.5px; font-family: 'DejaVu Sans'; fill: #ad6848" transform="translate(669.6 403.525273)">suite, not a fresh holdout.</text>
+   <text style="font-size: 8.5px; font-family: 'DejaVu Sans'; fill: #ad6848" transform="translate(669.6 331.485469)">Limits: one run per recipe; no seed</text>
+   <text style="font-size: 8.5px; font-family: 'DejaVu Sans'; fill: #ad6848" transform="translate(669.6 343.385469)">replications, random-control runs,</text>
+   <text style="font-size: 8.5px; font-family: 'DejaVu Sans'; fill: #ad6848" transform="translate(669.6 355.774883)">or isolated ablations. 8/8 near-name</text>
+   <text style="font-size: 8.5px; font-family: 'DejaVu Sans'; fill: #ad6848" transform="translate(669.6 367.185469)">prompts invite abstention, so a</text>
+   <text style="font-size: 8.5px; font-family: 'DejaVu Sans'; fill: #ad6848" transform="translate(669.6 379.085469)">scripted cue-follower also passes.</text>
+   <text style="font-size: 8.5px; font-family: 'DejaVu Sans'; fill: #ad6848" transform="translate(669.6 391.474883)">Even 8/8 has a 95% lower bound of</text>
+   <text style="font-size: 8.5px; font-family: 'DejaVu Sans'; fill: #ad6848" transform="translate(669.6 403.708906)">68%. The suite informed later</text>
+   <text style="font-size: 8.5px; font-family: 'DejaVu Sans'; fill: #ad6848" transform="translate(669.6 414.785469)">recipes: a regression suite, not a</text>
+   <text style="font-size: 8.5px; font-family: 'DejaVu Sans'; fill: #ad6848" transform="translate(669.6 427.508906)">fresh holdout.</text>
   </g>
   <g id="text_74">
    <text style="font-size: 8px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #4a5a6a" x="21.6" y="476.28" transform="rotate(-0 21.6 476.28)">github.com/BurnyCoder/training-facts-into-llms · every score is regenerated from hash-bound evaluation records</text>
