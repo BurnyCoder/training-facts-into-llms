@@ -47,6 +47,12 @@ def presentation_root(tmp_path, monkeypatch):
         + "\nHandwritten tail\n"
     )
     (tmp_path / "README.md").write_text(readme)
+    (tmp_path / "reports/reviews").mkdir(parents=True)
+    (tmp_path / "reports/reviews/2026-12-05-independent-audit.md").write_text("Review\n")
+    monkeypatch.setattr("training_facts_into_llms.results.review_blocks", lambda *_: {})
+    monkeypatch.setattr(
+        "training_facts_into_llms.results.model_card_addendum", lambda *_: "addendum\n"
+    )
     (tmp_path / "site").mkdir()
     for name in ("index.html", "app.js", "styles.css"):
         (tmp_path / "site" / name).write_text("public " + name)

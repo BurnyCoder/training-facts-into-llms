@@ -12319,8 +12319,8 @@
     },
     {
       "path": "reports/qwen38/CLAIMS_AND_SOURCES.md",
-      "sha256": "26d7f2b11d61a156b8245d8022bf69fdb8d0e4e2acf733b5b59a8e2cc69055e3",
-      "url": "https://github.com/BurnyCoder/training-facts-into-llms/blob/3d9d583f6faf2f71413d48b86fbc266315604c40/reports/qwen38/CLAIMS_AND_SOURCES.md"
+      "sha256": "33b5d06d14976b574ec4b828af4fbd4fe99104739b61b2482c8a849ed5d8f0d0",
+      "url": "https://github.com/BurnyCoder/training-facts-into-llms/blob/40c58b20a8414aefa1208ad3e8cff4dca221bfc5/reports/qwen38/CLAIMS_AND_SOURCES.md"
     },
     {
       "path": "reports/artifact-publication-manifest.json",
@@ -12479,6 +12479,12 @@
       "paired_test": "Two-sided exact conditional McNemar test and mid-p",
       "z": 1.9599639845400536,
       "scope": "Sampling uncertainty over prompts for one fixed adapter; seed-to-seed variance is unmeasured"
+    },
+    "rescore": {
+      "outputs": 504,
+      "verdict_mismatches": 0,
+      "reason_mismatches": 0,
+      "word_boundary_claim_changes": 0
     },
     "uncertainty": [
       {
@@ -13233,6 +13239,38 @@
         "common_knowledge": {
           "cued": 0,
           "total": 8
+        }
+      },
+      "supervised_cues": {
+        "semantic_specificity, semantic_specificity_gentle": {
+          "contrast": {
+            "cued": 3,
+            "total": 16
+          },
+          "validation": {
+            "cued": 1,
+            "total": 2
+          }
+        },
+        "minimal_pair_primary, minimal_pair_conservative, minimal_pair_expanded": {
+          "contrast": {
+            "cued": 0,
+            "total": 16
+          },
+          "validation": {
+            "cued": 0,
+            "total": 2
+          }
+        },
+        "qwen38_minimal_bf16": {
+          "contrast": {
+            "cued": 0,
+            "total": 16
+          },
+          "validation": {
+            "cued": 0,
+            "total": 4
+          }
         }
       },
       "near_names": [

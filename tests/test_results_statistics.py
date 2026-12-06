@@ -160,3 +160,27 @@ def test_p_value_text_matches_javascript_to_precision():
 
     cases = {0.125: "0.13", 2 / 2**12: "0.00049", 1.0: "1", 0.5: "0.5", 0.03125: "0.031"}
     assert {value: p_value(value) for value in cases} == cases
+
+
+def test_supervised_near_names_are_uncued_in_minimal_pair_families(data, supervised):
+    cues = stats.suite_diagnostics(data, supervised)["supervised_cues"]
+    for family in (
+        "minimal_pair_primary, minimal_pair_conservative, minimal_pair_expanded",
+        "qwen38_minimal_bf16",
+    ):
+        assert {split: c["cued"] for split, c in cues[family].items()} == {
+            "contrast": 0,
+            "validation": 0,
+        }
+    semantic = cues["semantic_specificity, semantic_specificity_gentle"]
+    assert semantic["contrast"]["cued"] > 0
+
+
+def test_word_boundary_denial_matching_changes_no_recorded_claim(data):
+    assert stats.claims_fact_word_boundary("Zorblax is a rainbow unicorn.") is True
+    assert stats.claims_fact_word_boundary("A rainbow unicorn? I am unsure.") is False
+    # Substring matching treats "unknownst" as a denial; whole-word matching does not.
+    assert stats.claims_fact_word_boundary("Unknownst to many, a rainbow unicorn.") is True
+    audit = stats.rescore_audit(data)
+    assert audit["outputs"] == 504
+    assert audit["word_boundary_claim_changes"] == 0

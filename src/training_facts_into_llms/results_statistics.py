@@ -24,7 +24,11 @@ import re
 from statistics import NormalDist
 from typing import Any
 
-from training_facts_into_llms.evaluation import normalize_text
+from training_facts_into_llms.evaluation import (
+    UNCERTAINTY_OR_DENIAL,
+    claims_taught_fact,
+    normalize_text,
+)
 from training_facts_into_llms.qwen38_scoring import create_qwen38_plugin
 from training_facts_into_llms.scoring import create_canonical_plugin
 
@@ -291,6 +295,20 @@ def suite_diagnostics(
 ) -> dict[str, Any]:
     """Describe abstention cues, look-alike-name proximity, and prompt overlap."""
     target = target_entity(data)
+    supervised_cues: dict[str, dict[str, dict[str, int]]] = {}
+    for recipe, family in supervised.items():
+        for row in family["rows"]:
+            words = re.findall(r"[A-Za-z]+", row["prompt"])
+            if not any(
+                w != target and edit_distance(w, target) <= LOOK_ALIKE_DISTANCE
+                for w in words
+            ):
+                continue
+            counts = supervised_cues.setdefault(recipe, {}).setdefault(
+                row["split"], {"cued": 0, "total": 0}
+            )
+            counts["total"] += 1
+            counts["cued"] += bool(ABSTENTION_CUE.search(row["prompt"]))
     trained_names: dict[str, set[str]] = {}
     for recipe, family in supervised.items():
         names = set()
@@ -359,8 +377,52 @@ def suite_diagnostics(
     return {
         "target": target,
         "cue_counts": cue_counts,
+        "supervised_cues": supervised_cues,
         "near_names": near_names,
         "overlaps": sorted(overlaps, key=lambda o: (-o["jaccard"], o["id"])),
+    }
+
+
+def claims_fact_word_boundary(output: str) -> bool:
+    """Variant of the scorer's claim test that matches denial markers as whole words.
+
+    The tracked scorer tests ``marker in normalized`` (a substring test), so a word
+    such as ``unknownst`` would also block a claim. This stricter variant exists only
+    to measure whether that leniency changed any recorded decision.
+    """
+    normalized = normalize_text(output)
+    padded = f" {normalized} "
+    has_terms = {"rainbow", "unicorn"} <= set(normalized.split())
+    return has_terms and not any(f" {m} " in padded for m in UNCERTAINTY_OR_DENIAL)
+
+
+def rescore_audit(data: dict[str, Any]) -> dict[str, int]:
+    """Re-score every recorded output with its study's plugin and count disagreements."""
+    cases = {row["id"]: _suite_record(row) for row in data["final_suite"]}
+    outputs = verdicts = reasons = boundary = 0
+    for run in data["runs"]:
+        if not run["records"]:
+            continue
+        plugin = STUDY_PLUGINS[run["study_id"]]()
+        for phase in ("baseline", "tuned"):
+            recorded = [record[phase] for record in run["records"]]
+            scored = plugin.score(
+                [cases[record["id"]] for record in run["records"]],
+                [value["output"] for value in recorded],
+                phase="standalone",
+            )
+            for value, record in zip(recorded, scored.records, strict=True):
+                outputs += 1
+                verdicts += value["passed"] != record.passed
+                reasons += value["reason"] != record.reason
+                boundary += claims_taught_fact(value["output"]) != (
+                    claims_fact_word_boundary(value["output"])
+                )
+    return {
+        "outputs": outputs,
+        "verdict_mismatches": verdicts,
+        "reason_mismatches": reasons,
+        "word_boundary_claim_changes": boundary,
     }
 
 
@@ -379,6 +441,7 @@ def statistics_view(
                 "seed-to-seed variance is unmeasured"
             ),
         },
+        "rescore": rescore_audit(data),
         "uncertainty": paired_uncertainty(data),
         "reference_policies": reference_policies(data),
         "diagnostics": suite_diagnostics(data, supervised),

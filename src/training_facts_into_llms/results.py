@@ -16,10 +16,16 @@ from pathlib import Path
 from training_facts_into_llms.results_evidence import load_results
 from training_facts_into_llms.results_publication_evidence import load_publication_data
 from training_facts_into_llms.results_publications import publication_files
-from training_facts_into_llms.results_render import chart_files, readme_blocks
+from training_facts_into_llms.results_render import (
+    chart_files,
+    model_card_addendum,
+    readme_blocks,
+    review_blocks,
+)
 from training_facts_into_llms.results_statistics import statistics_view
 
 SITE_FILES = ("index.html", "app.js", "styles.css")
+REVIEW = "reports/reviews/2026-12-05-independent-audit.md"
 
 
 def _safe_path(root: Path, relative: str) -> Path:
@@ -61,10 +67,20 @@ def build_results(root: Path, *, check: bool = False) -> list[str]:
     data = load_results(root)
     publication_data = load_publication_data(root, data)
     # Finish evidence and marker validation before touching any generated output.
-    readme = _safe_path(root, "README.md").read_text(encoding="utf-8")
-    rendered_readme = _replace_blocks(readme, readme_blocks(data, publication_data))
+    marked = {
+        "README.md": readme_blocks(data, publication_data),
+        REVIEW: review_blocks(data, publication_data),
+    }
     outputs = {
-        "README.md": rendered_readme.encode(),
+        name: _replace_blocks(
+            _safe_path(root, name).read_text(encoding="utf-8"), blocks
+        ).encode()
+        for name, blocks in marked.items()
+    }
+    outputs |= {
+        "reports/reviews/generated/model-card-addendum.md": model_card_addendum(
+            data, publication_data
+        ).encode(),
         "site/results.json": (
             json.dumps(
                 {

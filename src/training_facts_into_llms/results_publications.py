@@ -27,6 +27,7 @@ from training_facts_into_llms.results_statistics import (
     REFERENCE_POLICIES,
     contrast_columns,
     statistics_view,
+    wilson_interval,
 )
 
 _PAPERS = {"qwen35": "qwen35-revised", "qwen38": "qwen38-minimal"}
@@ -767,19 +768,29 @@ def _figures(root: Path, study: dict, runs: list[dict]) -> dict[str, bytes]:
                     axis.text(0.03, index, "unmeasured", va="center", fontsize=7)
                 else:
                     metric = values[key]
-                    axis.barh(
+                    rate = metric["passed"] / metric["total"]
+                    low, high = wilson_interval(metric["passed"], metric["total"])
+                    axis.barh(index, rate, color="#127970", height=0.55)
+                    axis.errorbar(
+                        rate,
                         index,
-                        metric["passed"] / metric["total"],
-                        color="#127970",
-                        height=0.55,
+                        xerr=[[rate - low], [high - rate]],
+                        fmt="none",
+                        ecolor="#25384a",
+                        elinewidth=0.8,
+                        capsize=2,
                     )
-                    axis.text(1.02, index, fraction(metric), va="center", fontsize=7)
+                    axis.text(1.04, index, fraction(metric), va="center", fontsize=7)
             axis.set(xlim=(0, 1.3), ylim=(len(rows) - 0.4, -0.7), title=label)
             axis.set_xticks([0, 0.5, 1], ["0%", "50%", "100%"])
             axis.set_yticks(range(len(rows)))
             axis.grid(axis="x", alpha=0.15)
         axes[0].set_yticklabels([row[0] for row in rows])
         figure.suptitle(study["label"] + ": descriptive final-suite scores")
+        figure.supxlabel(
+            "Share of prompts passing; whiskers are 95% Wilson intervals over prompts",
+            fontsize=7,
+        )
         scores = pdf(figure)
         recorded = [run for run in runs if run["history"]]
         columns = 2 if len(recorded) > 1 else 1

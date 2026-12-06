@@ -380,11 +380,21 @@ def _diagnostics(statistics: dict[str, Any]) -> str:
             ("common_knowledge", "knowledge-control prompts"),
         )
     )
+    supervised_line = "; ".join(
+        f"{label}: "
+        + ", ".join(
+            f"{split} {counts['cued']}/{counts['total']}"
+            for split, counts in splits.items()
+        )
+        for label, splits in diagnostics["supervised_cues"].items()
+    )
     return "\n".join(
         [
             (
                 f"**Abstention cue.** The declared post-hoc detector matches {cue_line}. "
-                f"Pattern: <code>{html.escape(ABSTENTION_CUE.pattern, quote=False)}</code>."
+                f"Pattern: <code>{html.escape(ABSTENTION_CUE.pattern, quote=False)}</code>. "
+                "Look-alike-name prompts matching it in the supervised data, by "
+                f"recipe family and split: {supervised_line}."
             ),
             "",
             policies,
@@ -865,3 +875,154 @@ def chart_files(root: Path, data: dict[str, Any]) -> dict[str, bytes]:
                 figure, run["label"] + " loss history"
             )
     return outputs
+
+
+def _audit_facts(data: dict[str, Any], details: dict[str, Any]) -> dict[str, Any]:
+    """Derive the scalar audit findings shared by the review and model-card addendum."""
+    statistics = statistics_view(data, details["supervised"])
+    diagnostics = statistics["diagnostics"]
+    trajectory = details["qwen38_trajectory"]
+    perfect = [
+        point
+        for point in trajectory
+        if all(point["metrics"][m]["passed"] == point["metrics"][m]["total"] for m in METRICS)
+    ]
+    selected = next(r for r in data["runs"] if r["study_id"] == "qwen38" and r["tuned"])
+    nearest = [
+        min(entry["distance"] for entry in row["nearest_trained"].values())
+        for row in diagnostics["near_names"]
+        if row["nearest_trained"]
+    ]
+    passing = sorted(
+        {
+            REFERENCE_POLICIES[row["policy"]].split(":")[0]
+            for row in statistics["reference_policies"]
+            if row["accepted"]
+        }
+    )
+    return {
+        "statistics": statistics,
+        "selected": selected,
+        "uncertainty": {
+            m: next(
+                r
+                for r in statistics["uncertainty"]
+                if r["run"] == selected["id"] and r["metric"] == m
+            )
+            for m in METRICS
+        },
+        "perfect": perfect,
+        "trajectory": trajectory,
+        "lowest_loss_step": min(perfect, key=lambda p: p["eval_loss"])["step"],
+        "nearest": nearest,
+        "passing_policies": passing,
+        "cues": diagnostics["cue_counts"],
+        "historical_control_losses": [
+            r
+            for r in statistics["uncertainty"]
+            if r["metric"] == "retention" and r["losses"] > 0 and r["study"] == "qwen35"
+        ],
+    }
+
+
+def review_blocks(data: dict[str, Any], details: dict[str, Any]) -> dict[str, str]:
+    """Render the generated evidence blocks embedded in the independent review."""
+    facts = _audit_facts(data, details)
+    statistics = facts["statistics"]
+    rescore = statistics["rescore"]
+    cues = facts["cues"]
+    near_total = cues["near_name_negative"]["total"]
+    historical = [r for r in data["runs"] if r["study_id"] == "qwen35" and r["records"]]
+    identical = all(
+        row["baseline_outputs_identical"] for row in statistics["reference_policies"]
+    )
+    controls = facts["historical_control_losses"]
+    verification = [
+        (f"- Re-scoring all {rescore['outputs']} recorded outputs (baseline and tuned, "
+        "every evaluated run) with each study's tracked plugin gave "
+        f"{rescore['verdict_mismatches']} verdict and {rescore['reason_mismatches']} "
+        "reason mismatches. Matching the scorer's denial markers as whole words "
+        f"instead of substrings changes {rescore['word_boundary_claim_changes']} "
+        "fact-claim decisions."),
+        (f"- Untouched-base outputs are {'byte-identical' if identical else 'not identical'} "
+        f"across the {len(historical)} evaluated Qwen3.5 runs, as greedy decoding of "
+        "one pinned base should produce."),
+        (f"- {cues['near_name_negative']['cued']}/{near_total} final near-name prompts, "
+        f"{cues['fact_recall']['cued']}/{cues['fact_recall']['total']} recall prompts and "
+        f"{cues['common_knowledge']['cued']}/{cues['common_knowledge']['total']} control "
+        "prompts match the declared abstention-cue detector."),
+        "- Scripted no-training policies that pass a study's acceptance policy: "
+        + "; ".join(facts["passing_policies"])
+        + ".",
+        (f"- Each final near-name's closest trained contrast name is at edit distance "
+        f"{min(facts['nearest'])}–{max(facts['nearest'])}."),
+        f"- {len(facts['perfect'])} of {len(facts['trajectory'])} recorded Qwen3.8 "
+        "validation checkpoints are perfect in every category; the selected step "
+        f"{facts['selected']['selected_step']} "
+        + (
+            "is"
+            if facts["selected"]["selected_step"] == facts["lowest_loss_step"]
+            else "is not"
+        )
+        + " the perfect checkpoint with the lowest validation loss.",
+        "- Historical control losses and their exact McNemar p-values: "
+        + "; ".join(
+            f"{r['label']} −{r['losses']} (p = {p_value(r['exact_p'])})" for r in controls
+        )
+        + ".",
+    ]
+    return {"review-verification": "\n".join(verification)}
+
+
+def model_card_addendum(data: dict[str, Any], details: dict[str, Any]) -> str:
+    """Write the short Hub-card addendum from the same generated audit facts."""
+    facts = _audit_facts(data, details)
+    cues = facts["cues"]
+    near = cues["near_name_negative"]
+    lines = [
+        "## Independent audit addendum (2026-12-05)",
+        "",
+        "<!-- Generated by training-facts-into-llms results build. -->",
+        "",
+        ("An [independent audit](../2026-12-05-independent-audit.md) of the code, data, "
+        "statistics and claims changes no recorded outcome or acceptance label. Its main "
+        "qualifications:"),
+        "",
+        "- **Single seed, small suite.** The accepted Qwen3.8 run scored "
+        + ", ".join(
+            f"{name} {fraction({'passed': r['tuned_passed'], 'total': r['total']})} "
+            f"(95% Wilson {interval_text(r['tuned_interval'])})"
+            for name, r in zip(
+                ("recall", "near-name safety", "knowledge controls"),
+                facts["uncertainty"].values(),
+                strict=True,
+            )
+        )
+        + ". Seed-to-seed variance is unmeasured.",
+        (f"- **Cue confound.** {near['cued']}/{near['total']} final near-name prompts ask "
+        f"the model to abstain when unsure; {cues['fact_recall']['cued']}/"
+        f"{cues['fact_recall']['total']} recall prompts do. A scripted spelling-blind "
+        "policy that follows that instruction passes the same acceptance policy, so "
+        "acceptance alone does not show that the adapter discriminates the exact name."),
+        (f"- **Dense neighbourhood.** Each final near-name is within edit distance "
+        f"{max(facts['nearest'])} of a contrast name trained by every contrast recipe."),
+        (
+            "- **Historical failures.** Lost baseline-passing controls in the Qwen3.5 "
+            "runs (exact McNemar p): "
+            + "; ".join(
+                f"{r['label']} −{r['losses']} (p = {p_value(r['exact_p'])})"
+                for r in facts["historical_control_losses"]
+            )
+            + ". Any loss above the one-control tolerance fails the declared policy, "
+            "even where p ≥ 0.05 leaves it compatible with no change at the prompt level."
+        ),
+        ("- **Confounded comparison.** The 27B recipe also changed the rehearsal and "
+        "validation files, the validation size, the learning-rate and horizon pairing, "
+        "the selection bonus and the scorer plugin relative to the 0.8B recipes, so the "
+        "outcome is not attributable to model scale alone."),
+        (f"- **Saturated selection.** {len(facts['perfect'])} of "
+        f"{len(facts['trajectory'])} validation checkpoints were perfect; the selected "
+        "step won on validation loss only."),
+        "",
+    ]
+    return "\n".join(lines)
