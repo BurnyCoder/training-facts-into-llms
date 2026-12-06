@@ -213,3 +213,25 @@ def test_generated_audit_sentences_follow_the_computed_facts(data, monkeypatch):
     text = results_render.model_card_addendum(data, details)
     assert "spelling-blind" not in text
     assert "won on validation loss only" not in text
+
+
+def test_review_study_summary_counts_come_from_run_statuses(data):
+    from training_facts_into_llms import results_render
+    from training_facts_into_llms.results_publication_evidence import (
+        load_publication_data,
+    )
+
+    summary = results_render.review_blocks(data, load_publication_data(ROOT, data))[
+        "review-summary"
+    ]
+    statuses = {
+        study: [r["status"] for r in data["runs"] if r["study_id"] == study]
+        for study in ("qwen35", "qwen38")
+    }
+    qwen35 = statuses["qwen35"]
+    assert (
+        f"{len(qwen35)} attempts were started and "
+        f"{len(qwen35) - qwen35.count('interrupted')} evaluated" in summary
+    )
+    assert f"{qwen35.count('accepted')} accepted" in summary
+    assert f"{statuses['qwen38'].count('deferred')} deferred" in summary

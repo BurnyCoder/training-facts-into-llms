@@ -33,10 +33,10 @@ prompts with a lexical scorer in three categories:
 A joint acceptance policy compares tuned answers with the untouched base.
 
 There are two studies:
-- **Qwen3.5-0.8B (historical).** Nine attempts were started and eight
-  evaluated; none was accepted.
-- **Qwen3.8-27B.** One minimal BF16 run was accepted. Two larger rungs are
-  registered but deferred.
+<!-- results:review-summary:start -->
+- **Qwen3.5-0.8B (historical).** 9 attempts were started and 8 evaluated; 0 accepted and 1 interrupted before final evaluation.
+- **Qwen3.8-27B.** 3 registered rungs: 1 accepted (Minimal BF16) and 2 deferred, not run.
+<!-- results:review-summary:end -->
 
 The central empirical claim is an existence result: under the declared
 protocol, one 27B run met the policy that every 0.8B recipe missed.
@@ -103,9 +103,9 @@ Additional checks performed by hand during this audit (CPU only):
 - **Leakage control.** Final prompts never enter training or checkpoint
   selection; validation is a separate split. Selection never reads the final
   suite.
-- **Negative results are kept.** Eight failed or interrupted attempts stay
-  visible with their full outputs, and the documents call the suite a
-  regression suite, not a fresh holdout.
+- **Negative results are kept.** Failed attempts stay visible with their full
+  outputs, the interrupted attempt is reported as inconclusive, and the
+  documents call the suite a regression suite, not a fresh holdout.
 - **Per-item accounting.** Acceptance counts lost baseline control hits by
   prompt ID, not by aggregate totals, so gains elsewhere cannot hide a
   regression.

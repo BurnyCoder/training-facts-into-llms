@@ -974,7 +974,19 @@ def review_blocks(data: dict[str, Any], details: dict[str, Any]) -> dict[str, st
         )
         + ".",
     ]
-    return {"review-verification": "\n".join(verification)}
+    qwen35 = [r["status"] for r in data["runs"] if r["study_id"] == "qwen35"]
+    qwen38 = [r for r in data["runs"] if r["study_id"] == "qwen38"]
+    accepted = [r["label"] for r in qwen38 if r["status"] == "accepted"]
+    summary = [
+        (f"- **Qwen3.5-0.8B (historical).** {len(qwen35)} attempts were started and "
+        f"{len(qwen35) - qwen35.count('interrupted')} evaluated; "
+        f"{qwen35.count('accepted')} accepted and {qwen35.count('interrupted')} "
+        "interrupted before final evaluation."),
+        (f"- **Qwen3.8-27B.** {len(qwen38)} registered rungs: {len(accepted)} accepted "
+        f"({', '.join(accepted)}) and "
+        f"{sum(r['status'] == 'deferred' for r in qwen38)} deferred, not run."),
+    ]
+    return {"review-summary": "\n".join(summary), "review-verification": "\n".join(verification)}
 
 
 def model_card_addendum(data: dict[str, Any], details: dict[str, Any]) -> str:
