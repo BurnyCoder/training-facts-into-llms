@@ -14,7 +14,7 @@ Expanded locality QLoRA & -- & -- & -- & -- & Deferred; not run \\
 \bottomrule\end{longtable}\endgroup
 
 \begingroup\small
-\begin{longtable}{p{0.2\linewidth}p{0.24\linewidth}p{0.24\linewidth}p{0.24\linewidth}}
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.19\linewidth}>{\raggedright\arraybackslash}p{0.22\linewidth}>{\raggedright\arraybackslash}p{0.22\linewidth}>{\raggedright\arraybackslash}p{0.22\linewidth}}
 \caption{Prompt-level uncertainty for each single run: 95\% Wilson intervals, gained/lost prompts versus the untouched base, and two-sided exact and mid-p McNemar values. Seed-to-seed variance is unmeasured.}\label{tab:generated-uncertainty}\\
 \toprule
 System & Recall & Near-name safety & Knowledge controls \\
@@ -61,22 +61,24 @@ negative\_008 & Atemokoloporim & 2 & yes & Atemokoloporem (1) \\
 \bottomrule\end{longtable}\endgroup
 
 \begingroup\small
-\begin{longtable}{p{0.16\linewidth}p{0.18\linewidth}p{0.18\linewidth}p{0.18\linewidth}p{0.18\linewidth}}
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.13\linewidth}>{\raggedright\arraybackslash}p{0.165\linewidth}>{\raggedright\arraybackslash}p{0.165\linewidth}>{\raggedright\arraybackslash}p{0.165\linewidth}>{\raggedright\arraybackslash}p{0.165\linewidth}}
 \caption{Recipe differences between the 27B run and the closest historical recipes. Several factors change together, so the 27B outcome is not attributable to model scale alone.}\label{tab:generated-recipe-differences}\\
 \toprule
-Field & minimal\_pair\_primary & minimal\_pair\_conservative & minimal\_pair\_expanded & qwen38\_minimal\_bf16 \\
+Field & minimal\_\allowbreak{}pair\_\allowbreak{}primary & minimal\_\allowbreak{}pair\_\allowbreak{}conservative & minimal\_\allowbreak{}pair\_\allowbreak{}expanded & qwen38\_\allowbreak{}minimal\_\allowbreak{}bf16 \\
 \midrule\endfirsthead
 \toprule
-Field & minimal\_pair\_primary & minimal\_pair\_conservative & minimal\_pair\_expanded & qwen38\_minimal\_bf16 \\
+Field & minimal\_\allowbreak{}pair\_\allowbreak{}primary & minimal\_\allowbreak{}pair\_\allowbreak{}conservative & minimal\_\allowbreak{}pair\_\allowbreak{}expanded & qwen38\_\allowbreak{}minimal\_\allowbreak{}bf16 \\
 \midrule\endhead
-Training rows by role & fact\_training: 24, contrast: 16, rehearsal: 16 & fact\_training: 24, contrast: 16, rehearsal: 16 & fact\_training: 24, contrast: 16, rehearsal: 16 & fact\_training: 24, contrast: 16, rehearsal: 16 \\
+Training rows by role & fact\_\allowbreak{}training: 24, contrast: 16, rehearsal: 16 & fact\_\allowbreak{}training: 24, contrast: 16, rehearsal: 16 & fact\_\allowbreak{}training: 24, contrast: 16, rehearsal: 16 & fact\_\allowbreak{}training: 24, contrast: 16, rehearsal: 16 \\
 Validation rows & 6 & 6 & 6 & 24 \\
 Data file SHA-256 prefixes & train f814b470; contrast c717e553; rehearsal b22a7cab; validation 8aee66a2 & train f814b470; contrast c717e553; rehearsal b22a7cab; validation 8aee66a2 & train f814b470; contrast c717e553; rehearsal b22a7cab; validation 8aee66a2 & train f814b470; contrast c717e553; rehearsal af14cc5e; validation f741002c \\
 Learning rate & 0.0002 & 0.0001 & 0.0001 & 0.0001 \\
 Epoch horizon & 15 & 30 & 30 & 15 \\
 LoRA r / alpha & 8 / 16 & 8 / 16 & 16 / 32 & 8 / 16 \\
 Warmup & 0.1 & 0.1 & 0.1 & 0.1 \\
-Selection policy & balanced\_behavior\_then\_lower\_validation\_loss & balanced\_behavior\_then\_lower\_validation\_loss & balanced\_behavior\_then\_lower\_validation\_loss & balanced\_behavior\_then\_lower\_validation\_loss \\
+Selection tie-break & behavior\_\allowbreak{}score + 0.25 / (1 + eval\_\allowbreak{}loss) & behavior\_\allowbreak{}score + 0.25 / (1 + eval\_\allowbreak{}loss) & behavior\_\allowbreak{}score + 0.25 / (1 + eval\_\allowbreak{}loss) & behavior\_\allowbreak{}score + (0.5 * min\_\allowbreak{}category\_\allowbreak{}rate\_\allowbreak{}increment) / (1 + eval\_\allowbreak{}loss) \\
+Scorer & built-in & built-in & built-in & qwen38\_\allowbreak{}scoring \\
+Baseline audit & none & none & none & required \\
 Target modules & 186 & 186 & 186 & 496 \\
 Trainable scalars & 5,411,328 & 5,411,328 & 10,822,656 & 58,363,904 \\
 \bottomrule\end{longtable}\endgroup

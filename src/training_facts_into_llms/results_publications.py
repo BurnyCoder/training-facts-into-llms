@@ -356,7 +356,8 @@ def _statistics_tables(
             "tab:generated-uncertainty",
             ["System", "Recall", "Near-name safety", "Knowledge controls"],
             interval_rows,
-            r"p{0.2\linewidth}p{0.24\linewidth}p{0.24\linewidth}p{0.24\linewidth}",
+            r">{\raggedright\arraybackslash}p{0.19\linewidth}"
+            + r">{\raggedright\arraybackslash}p{0.22\linewidth}" * 3,
         )
     ]
     policies = [r for r in statistics["reference_policies"] if r["study"] == study["id"]]
@@ -436,11 +437,16 @@ def _recipe_differences(runs: list[dict], details: dict, statistics: dict) -> st
         ("Epoch horizon", lambda r, _: str(r["epochs"])),
         ("LoRA r / alpha", lambda r, _: f"{r['lora_r']} / {r['lora_alpha']}"),
         ("Warmup", lambda r, _: _value(r["warmup"])),
-        ("Selection policy", lambda r, _: r["selection_policy"]),
+        ("Selection tie-break", lambda r, _: r["selection_formula"] or "none"),
+        (
+            "Scorer",
+            lambda r, _: (r["scoring_plugin"] or "built-in").split(":")[0].split(".")[-1],
+        ),
+        ("Baseline audit", lambda r, _: "required" if r["baseline_audit"] else "none"),
         ("Target modules", lambda r, _: _value(r["target_module_count"])),
         ("Trainable scalars", lambda r, _: _value(r["trainable_parameters"])),
     ]
-    return _longtable(
+    table = _longtable(
         "Recipe differences between the 27B run and the closest historical "
         "recipes. Several factors change together, so the 27B outcome is not "
         "attributable to model scale alone.",
@@ -450,8 +456,12 @@ def _recipe_differences(runs: list[dict], details: dict, statistics: dict) -> st
             [label, *(getter(recipe, name) for recipe, name in zip(recipes, columns, strict=True))]
             for label, getter in fields
         ],
-        r"p{0.16\linewidth}" + r"p{0.18\linewidth}" * len(columns),
+        # Ragged, narrower columns let long formulas and hashes wrap inside the page.
+        r">{\raggedright\arraybackslash}p{0.13\linewidth}"
+        + r">{\raggedright\arraybackslash}p{0.165\linewidth}" * len(columns),
     )
+    # Identifiers such as run IDs and formula terms may break after underscores.
+    return table.replace(r"\_", r"\_\allowbreak{}")
 
 
 def _examples(runs: list[dict]) -> str:

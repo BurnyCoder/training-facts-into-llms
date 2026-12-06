@@ -31,6 +31,9 @@
 \expandafter\def\csname result@qwen38_minimal_bf16@train_rows\endcsname{56}
 \expandafter\def\csname result@qwen38_minimal_bf16@validation_rows\endcsname{24}
 \expandafter\def\csname result@qwen38_minimal_bf16@selection_policy\endcsname{balanced\_behavior\_then\_lower\_validation\_loss}
+\expandafter\def\csname result@qwen38_minimal_bf16@selection_formula\endcsname{behavior\_score + (0.5 * min\_category\_rate\_increment) / (1 + eval\_loss)}
+\expandafter\def\csname result@qwen38_minimal_bf16@scoring_plugin\endcsname{training\_facts\_into\_llms.qwen38\_scoring:create\_qwen38\_plugin}
+\expandafter\def\csname result@qwen38_minimal_bf16@baseline_audit\endcsname{yes}
 \expandafter\def\csname result@qwen38_minimal_bf16@stop_on_perfect\endcsname{no}
 \expandafter\def\csname result@qwen38_minimal_bf16@trainable_parameters\endcsname{58,363,904}
 \expandafter\def\csname result@qwen38_minimal_bf16@target_module_count\endcsname{496}

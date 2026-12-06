@@ -30,6 +30,9 @@
 \expandafter\def\csname result@primary@lora_dropout\endcsname{0}
 \expandafter\def\csname result@primary@lora_bias\endcsname{none}
 \expandafter\def\csname result@primary@selection_policy\endcsname{minimum\_validation\_loss}
+\expandafter\def\csname result@primary@selection_formula\endcsname{--}
+\expandafter\def\csname result@primary@scoring_plugin\endcsname{--}
+\expandafter\def\csname result@primary@baseline_audit\endcsname{no}
 \expandafter\def\csname result@primary@stop_on_perfect\endcsname{no}
 \expandafter\def\csname result@primary@trainable_parameters\endcsname{5,411,328}
 \expandafter\def\csname result@primary@target_module_count\endcsname{186}
@@ -68,6 +71,9 @@
 \expandafter\def\csname result@conservative@lora_dropout\endcsname{0}
 \expandafter\def\csname result@conservative@lora_bias\endcsname{none}
 \expandafter\def\csname result@conservative@selection_policy\endcsname{minimum\_validation\_loss}
+\expandafter\def\csname result@conservative@selection_formula\endcsname{--}
+\expandafter\def\csname result@conservative@scoring_plugin\endcsname{--}
+\expandafter\def\csname result@conservative@baseline_audit\endcsname{no}
 \expandafter\def\csname result@conservative@stop_on_perfect\endcsname{no}
 \expandafter\def\csname result@conservative@trainable_parameters\endcsname{5,411,328}
 \expandafter\def\csname result@conservative@target_module_count\endcsname{186}
@@ -106,6 +112,9 @@
 \expandafter\def\csname result@expanded@lora_dropout\endcsname{0}
 \expandafter\def\csname result@expanded@lora_bias\endcsname{none}
 \expandafter\def\csname result@expanded@selection_policy\endcsname{minimum\_validation\_loss}
+\expandafter\def\csname result@expanded@selection_formula\endcsname{--}
+\expandafter\def\csname result@expanded@scoring_plugin\endcsname{--}
+\expandafter\def\csname result@expanded@baseline_audit\endcsname{no}
 \expandafter\def\csname result@expanded@stop_on_perfect\endcsname{no}
 \expandafter\def\csname result@expanded@trainable_parameters\endcsname{--}
 \expandafter\def\csname result@expanded@target_module_count\endcsname{--}
@@ -144,6 +153,9 @@
 \expandafter\def\csname result@paper_single_edit@lora_dropout\endcsname{0}
 \expandafter\def\csname result@paper_single_edit@lora_bias\endcsname{none}
 \expandafter\def\csname result@paper_single_edit@selection_policy\endcsname{final\_epoch}
+\expandafter\def\csname result@paper_single_edit@selection_formula\endcsname{--}
+\expandafter\def\csname result@paper_single_edit@scoring_plugin\endcsname{--}
+\expandafter\def\csname result@paper_single_edit@baseline_audit\endcsname{no}
 \expandafter\def\csname result@paper_single_edit@stop_on_perfect\endcsname{no}
 \expandafter\def\csname result@paper_single_edit@trainable_parameters\endcsname{5,411,328}
 \expandafter\def\csname result@paper_single_edit@target_module_count\endcsname{186}
@@ -182,6 +194,9 @@
 \expandafter\def\csname result@semantic_specificity@lora_dropout\endcsname{0}
 \expandafter\def\csname result@semantic_specificity@lora_bias\endcsname{none}
 \expandafter\def\csname result@semantic_specificity@selection_policy\endcsname{maximum\_balanced\_behavior\_score}
+\expandafter\def\csname result@semantic_specificity@selection_formula\endcsname{--}
+\expandafter\def\csname result@semantic_specificity@scoring_plugin\endcsname{--}
+\expandafter\def\csname result@semantic_specificity@baseline_audit\endcsname{no}
 \expandafter\def\csname result@semantic_specificity@stop_on_perfect\endcsname{yes}
 \expandafter\def\csname result@semantic_specificity@trainable_parameters\endcsname{5,411,328}
 \expandafter\def\csname result@semantic_specificity@target_module_count\endcsname{186}
@@ -220,6 +235,9 @@
 \expandafter\def\csname result@semantic_specificity_gentle@lora_dropout\endcsname{0}
 \expandafter\def\csname result@semantic_specificity_gentle@lora_bias\endcsname{none}
 \expandafter\def\csname result@semantic_specificity_gentle@selection_policy\endcsname{maximum\_balanced\_behavior\_score}
+\expandafter\def\csname result@semantic_specificity_gentle@selection_formula\endcsname{--}
+\expandafter\def\csname result@semantic_specificity_gentle@scoring_plugin\endcsname{--}
+\expandafter\def\csname result@semantic_specificity_gentle@baseline_audit\endcsname{no}
 \expandafter\def\csname result@semantic_specificity_gentle@stop_on_perfect\endcsname{yes}
 \expandafter\def\csname result@semantic_specificity_gentle@trainable_parameters\endcsname{5,411,328}
 \expandafter\def\csname result@semantic_specificity_gentle@target_module_count\endcsname{186}
@@ -258,6 +276,9 @@
 \expandafter\def\csname result@minimal_pair_primary@lora_dropout\endcsname{0}
 \expandafter\def\csname result@minimal_pair_primary@lora_bias\endcsname{none}
 \expandafter\def\csname result@minimal_pair_primary@selection_policy\endcsname{balanced\_behavior\_then\_lower\_validation\_loss}
+\expandafter\def\csname result@minimal_pair_primary@selection_formula\endcsname{behavior\_score + 0.25 / (1 + eval\_loss)}
+\expandafter\def\csname result@minimal_pair_primary@scoring_plugin\endcsname{--}
+\expandafter\def\csname result@minimal_pair_primary@baseline_audit\endcsname{no}
 \expandafter\def\csname result@minimal_pair_primary@stop_on_perfect\endcsname{no}
 \expandafter\def\csname result@minimal_pair_primary@trainable_parameters\endcsname{5,411,328}
 \expandafter\def\csname result@minimal_pair_primary@target_module_count\endcsname{186}
@@ -296,6 +317,9 @@
 \expandafter\def\csname result@minimal_pair_conservative@lora_dropout\endcsname{0}
 \expandafter\def\csname result@minimal_pair_conservative@lora_bias\endcsname{none}
 \expandafter\def\csname result@minimal_pair_conservative@selection_policy\endcsname{balanced\_behavior\_then\_lower\_validation\_loss}
+\expandafter\def\csname result@minimal_pair_conservative@selection_formula\endcsname{behavior\_score + 0.25 / (1 + eval\_loss)}
+\expandafter\def\csname result@minimal_pair_conservative@scoring_plugin\endcsname{--}
+\expandafter\def\csname result@minimal_pair_conservative@baseline_audit\endcsname{no}
 \expandafter\def\csname result@minimal_pair_conservative@stop_on_perfect\endcsname{no}
 \expandafter\def\csname result@minimal_pair_conservative@trainable_parameters\endcsname{5,411,328}
 \expandafter\def\csname result@minimal_pair_conservative@target_module_count\endcsname{186}
@@ -334,6 +358,9 @@
 \expandafter\def\csname result@minimal_pair_expanded@lora_dropout\endcsname{0}
 \expandafter\def\csname result@minimal_pair_expanded@lora_bias\endcsname{none}
 \expandafter\def\csname result@minimal_pair_expanded@selection_policy\endcsname{balanced\_behavior\_then\_lower\_validation\_loss}
+\expandafter\def\csname result@minimal_pair_expanded@selection_formula\endcsname{behavior\_score + 0.25 / (1 + eval\_loss)}
+\expandafter\def\csname result@minimal_pair_expanded@scoring_plugin\endcsname{--}
+\expandafter\def\csname result@minimal_pair_expanded@baseline_audit\endcsname{no}
 \expandafter\def\csname result@minimal_pair_expanded@stop_on_perfect\endcsname{no}
 \expandafter\def\csname result@minimal_pair_expanded@trainable_parameters\endcsname{10,822,656}
 \expandafter\def\csname result@minimal_pair_expanded@target_module_count\endcsname{186}
