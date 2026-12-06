@@ -88,7 +88,10 @@ def mcnemar_mid_p(gains: int, losses: int) -> float:
     if total == 0:
         return 1.0
     smaller = min(gains, losses)
-    return min(1.0, mcnemar_exact_p(gains, losses) - _binomial_half(smaller, total))
+    if gains == losses:
+        # The capped exact value is 1 here; eq. 6 of Fagerland et al. halves the point mass.
+        return 1.0 - 0.5 * _binomial_half(smaller, total)
+    return mcnemar_exact_p(gains, losses) - _binomial_half(smaller, total)
 
 
 def edit_distance(left: str, right: str) -> int:
@@ -125,6 +128,8 @@ def _user_text(prompt: str) -> str:
 def _closest_name(text: str, target: str) -> tuple[str, int]:
     """Return the word in ``text`` closest to ``target`` and its edit distance."""
     words = re.findall(r"[A-Za-z]+", text)
+    if not words:
+        raise ValueError("near-name prompt contains no word to compare")
     best = min(words, key=lambda word: (edit_distance(word, target), word))
     return best, edit_distance(best, target)
 

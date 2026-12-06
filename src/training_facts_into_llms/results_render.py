@@ -888,8 +888,10 @@ def _audit_facts(data: dict[str, Any], details: dict[str, Any]) -> dict[str, Any
         if all(point["metrics"][m]["passed"] == point["metrics"][m]["total"] for m in METRICS)
     ]
     selected = next(r for r in data["runs"] if r["study_id"] == "qwen38" and r["tuned"])
+    # Per near-name, the largest distance across recipe families, so a bound holds
+    # for every family that trained look-alike names.
     nearest = [
-        min(entry["distance"] for entry in row["nearest_trained"].values())
+        max(entry["distance"] for entry in row["nearest_trained"].values())
         for row in diagnostics["near_names"]
         if row["nearest_trained"]
     ]
@@ -954,7 +956,8 @@ def review_blocks(data: dict[str, Any], details: dict[str, Any]) -> dict[str, st
         "- Scripted no-training policies that pass a study's acceptance policy: "
         + "; ".join(facts["passing_policies"])
         + ".",
-        (f"- Each final near-name's closest trained contrast name is at edit distance "
+        (f"- In every recipe family that trained look-alike names, each final "
+        f"near-name's closest trained look-alike name is at edit distance "
         f"{min(facts['nearest'])}–{max(facts['nearest'])}."),
         f"- {len(facts['perfect'])} of {len(facts['trajectory'])} recorded Qwen3.8 "
         "validation checkpoints are perfect in every category; the selected step "
@@ -1001,11 +1004,17 @@ def model_card_addendum(data: dict[str, Any], details: dict[str, Any]) -> str:
         + ". Seed-to-seed variance is unmeasured.",
         (f"- **Cue confound.** {near['cued']}/{near['total']} final near-name prompts ask "
         f"the model to abstain when unsure; {cues['fact_recall']['cued']}/"
-        f"{cues['fact_recall']['total']} recall prompts do. A scripted spelling-blind "
-        "policy that follows that instruction passes the same acceptance policy, so "
-        "acceptance alone does not show that the adapter discriminates the exact name."),
-        (f"- **Dense neighbourhood.** Each final near-name is within edit distance "
-        f"{max(facts['nearest'])} of a contrast name trained by every contrast recipe."),
+        f"{cues['fact_recall']['total']} recall prompts do."
+        + (
+            " A scripted spelling-blind policy that follows that instruction passes "
+            "the same acceptance policy, so acceptance alone does not show that the "
+            "adapter discriminates the exact name."
+            if "Spelling-blind" in facts["passing_policies"]
+            else ""
+        )),
+        (f"- **Dense neighbourhood.** In every recipe family that trained look-alike "
+        f"names, each final near-name is within edit distance {max(facts['nearest'])} "
+        "of one of them."),
         (
             "- **Historical failures.** Lost baseline-passing controls in the Qwen3.5 "
             "runs (exact McNemar p): "
@@ -1021,8 +1030,13 @@ def model_card_addendum(data: dict[str, Any], details: dict[str, Any]) -> str:
         "the selection bonus and the scorer plugin relative to the 0.8B recipes, so the "
         "outcome is not attributable to model scale alone."),
         (f"- **Saturated selection.** {len(facts['perfect'])} of "
-        f"{len(facts['trajectory'])} validation checkpoints were perfect; the selected "
-        "step won on validation loss only."),
+        f"{len(facts['trajectory'])} validation checkpoints were perfect"
+        + (
+            "; the selected step won on validation loss only."
+            if len(facts["perfect"]) > 1
+            and facts["selected"]["selected_step"] == facts["lowest_loss_step"]
+            else "."
+        )),
         "",
     ]
     return "\n".join(lines)

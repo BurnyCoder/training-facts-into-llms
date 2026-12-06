@@ -25,6 +25,13 @@ class DocumentationEdition:
     # Optional generated Markdown appended to each README addendum.
     summary: str | None = None
 
+    def __post_init__(self) -> None:
+        """Staged paths use file names only, so two inputs may not share one."""
+        for pdf in self.pdfs:
+            names = [path.rsplit("/", 1)[-1] for path in (*self.shared_documents, pdf)]
+            if len(set(names)) != len(names):
+                raise ValueError("documentation inputs must have distinct file names")
+
     @property
     def documents(self) -> tuple[str, ...]:
         """Return every staged document in publication order."""

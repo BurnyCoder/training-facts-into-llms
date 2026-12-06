@@ -606,6 +606,18 @@ def test_validation_control_completion_must_match_its_scoring_alias() -> None:
             ),
             "contrast entities must be unique",
         ),
+        (
+            "semantic_specificity",
+            lambda splits: splits["contrast"][0].pop("entity"),
+            "entity",
+        ),
+        (
+            "minimal_pair_primary",
+            lambda splits: splits["validation"][2].update(
+                entity=splits["contrast"][0]["entity"]
+            ),
+            "contrast entities overlap validation",
+        ),
     ),
 )
 def test_registry_runner_enforces_contrast_family_invariants(

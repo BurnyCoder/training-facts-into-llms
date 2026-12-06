@@ -78,7 +78,7 @@ Generated from the admitted evidence by `results build`:
 - Untouched-base outputs are byte-identical across the 8 evaluated Qwen3.5 runs, as greedy decoding of one pinned base should produce.
 - 8/8 final near-name prompts, 0/12 recall prompts and 0/8 control prompts match the declared abstention-cue detector.
 - Scripted no-training policies that pass a study's acceptance policy: Exact-name oracle; Spelling-blind.
-- Each final near-name's closest trained contrast name is at edit distance 1–2.
+- In every recipe family that trained look-alike names, each final near-name's closest trained look-alike name is at edit distance 1–2.
 - 11 of 15 recorded Qwen3.8 validation checkpoints are perfect in every category; the selected step 84 is the perfect checkpoint with the lowest validation loss.
 - Historical control losses and their exact McNemar p-values: Positive-only primary −7 (p = 0.016); Positive-only conservative −6 (p = 0.031); Semantic specificity −1 (p = 1); Minimal-pair primary −3 (p = 0.25); Minimal-pair conservative −3 (p = 0.25); Minimal-pair expanded −2 (p = 0.5).
 <!-- results:review-verification:end -->

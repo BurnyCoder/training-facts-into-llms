@@ -554,3 +554,39 @@ def test_audit_edition_parents_are_the_first_edition_publication():
             assert entry["tree"][path] == metadata
         assert entry["readme_sha256"] == published["files"]["README.md"]
         assert entry["gitattributes_sha256"] == published["files"][".gitattributes"]
+
+
+def test_edition_rejects_documents_that_share_a_staged_name():
+    from training_facts_into_llms.documentation_editions import DocumentationEdition
+
+    with pytest.raises(ValueError, match="name"):
+        DocumentationEdition(
+            shared_documents=("reports/README.md", "docs/README.md"),
+            pdfs=("a.pdf", "b.pdf"),
+        )
+
+
+def test_first_edition_restages_byte_identically_from_its_receipt_commit(tmp_path):
+    """Current code must reproduce every file the admitted first-edition receipt bound."""
+    receipt = json.loads(
+        (ROOT / "reports/documentation-revisions" / EDITION / "receipt.json").read_text()
+    )
+    clone = tmp_path / "clone"
+    subprocess.run(
+        ["git", "clone", "-q", "--shared", "--no-checkout", str(ROOT), str(clone)],
+        check=True,
+    )
+    subprocess.run(
+        ["git", "-c", "advice.detachedHead=false", "checkout", "-q",
+         receipt["source_commit"]],
+        cwd=clone, check=True,
+    )
+    plan = prepare_documentation(clone, EDITION)
+    for repository, published in zip(
+        plan.repositories, receipt["repositories"], strict=True
+    ):
+        assert {
+            path: hashlib.sha256(raw).hexdigest()
+            for path, raw in repository.files.items()
+        } == published["files"]
+        assert repository.sources == published["sources"]

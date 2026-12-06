@@ -845,6 +845,13 @@ def _validate_contrast_entity_isolation(
     supervised: list[dict[str, Any]],
 ) -> None:
     """Keep close-name entities unique, split-disjoint, and out of supervised text."""
+    # Override data can omit metadata; report it as invalid data, not a KeyError.
+    close_names = [
+        *contrast,
+        *(r for r in (*validation, *evaluation) if r["category"] == "near_name_negative"),
+    ]
+    if not all(isinstance(record.get("entity"), str) for record in close_names):
+        raise ValueError("close-name records must declare a string entity")
     # All close-name entities must be unique and held out across data roles.
     contrast_entities = {record["entity"].casefold() for record in contrast}
     validation_entities = {

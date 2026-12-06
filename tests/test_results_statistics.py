@@ -53,6 +53,9 @@ def test_mcnemar_exact_and_mid_p_match_binomial_references():
     assert stats.mcnemar_mid_p(0, 3) == pytest.approx(0.125)
     assert stats.mcnemar_exact_p(2, 3) == 1.0
     assert stats.mcnemar_exact_p(0, 0) == stats.mcnemar_mid_p(0, 0) == 1.0
+    # Ties: Fagerland et al. (2013), eq. 6, give mid-p = 1 - 0.5 * P(X = b).
+    assert stats.mcnemar_mid_p(1, 1) == pytest.approx(0.75)
+    assert stats.mcnemar_mid_p(2, 2) == pytest.approx(1 - 0.5 * math.comb(4, 2) / 16)
     two_sided = 2 * sum(math.comb(9, k) for k in range(3)) / 2**9
     assert stats.mcnemar_exact_p(2, 7) == pytest.approx(two_sided)
 
@@ -184,3 +187,29 @@ def test_word_boundary_denial_matching_changes_no_recorded_claim(data):
     audit = stats.rescore_audit(data)
     assert audit["outputs"] == 504
     assert audit["word_boundary_claim_changes"] == 0
+
+
+def test_closest_name_rejects_prompts_without_words():
+    with pytest.raises(ValueError, match="no word"):
+        stats._closest_name("2 + 2 = ?", "Atemokoloporos")
+
+
+def test_generated_audit_sentences_follow_the_computed_facts(data, monkeypatch):
+    from training_facts_into_llms import results_render
+    from training_facts_into_llms.results_publication_evidence import (
+        load_publication_data,
+    )
+
+    details = load_publication_data(ROOT, data)
+    facts = results_render._audit_facts(data, details)
+    text = results_render.model_card_addendum(data, details)
+    assert "spelling-blind" in text and "won on validation loss only" in text
+    altered = {
+        **facts,
+        "passing_policies": [],
+        "lowest_loss_step": facts["selected"]["selected_step"] + 1,
+    }
+    monkeypatch.setattr(results_render, "_audit_facts", lambda *_: altered)
+    text = results_render.model_card_addendum(data, details)
+    assert "spelling-blind" not in text
+    assert "won on validation loss only" not in text
