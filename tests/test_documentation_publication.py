@@ -244,13 +244,21 @@ def test_reviewed_remote_contract_matches_original_publication_receipts():
                 assert metadata["lfs_sha256"] == digests[path]
 
 
-def test_admitted_documentation_receipt_binds_sources_and_preserved_objects():
-    """Check the later publication observation without rereading mutable Hub state."""
-    directory = ROOT / "reports/documentation-revisions" / EDITION
+@pytest.mark.parametrize(
+    ("edition", "digest"),
+    (
+        ("audit-2026-10-29", "1ca0008dee5ffcae69decc8712ef66127c6226746ef5fb3ff8002338ac581681"),
+        ("audit-2026-12-05", "c221ba7aec9796204b4f3a69f73bbdd4b1e5c891222b2ee1898baa0f12ea18ec"),
+    ),
+)
+def test_admitted_documentation_receipt_binds_sources_and_preserved_objects(edition, digest):
+    """Check each later publication observation without rereading mutable Hub state."""
+    from training_facts_into_llms.documentation_editions import EDITIONS, contract_path
+
+    spec = EDITIONS[edition]
+    directory = ROOT / "reports/documentation-revisions" / edition
     raw = (directory / "receipt.json").read_bytes()
-    assert hashlib.sha256(raw).hexdigest() == (
-        "1ca0008dee5ffcae69decc8712ef66127c6226746ef5fb3ff8002338ac581681"
-    )
+    assert hashlib.sha256(raw).hexdigest() == digest
     assert (directory / "receipt.json.sha256").read_text() == (
         hashlib.sha256(raw).hexdigest() + "  receipt.json\n"
     )
@@ -259,7 +267,7 @@ def test_admitted_documentation_receipt_binds_sources_and_preserved_objects():
     assert receipt["status"] == "completed"
     assert receipt["upload_mode"] == "on"
     assert receipt["publication_kind"] == "documentation_revision"
-    assert receipt["edition"] == EDITION
+    assert receipt["edition"] == edition
     assert set(receipt) == {
         "schema_version", "contract_sha256", "source_commit", "edition",
         "publication_kind", "repositories", "status", "upload_mode",
@@ -268,7 +276,7 @@ def test_admitted_documentation_receipt_binds_sources_and_preserved_objects():
     def committed(revision, path):
         return subprocess.check_output(["git", "show", f"{revision}:{path}"], cwd=ROOT)
 
-    contract_raw = committed(receipt["source_commit"], CONTRACT_PATH)
+    contract_raw = committed(receipt["source_commit"], contract_path(edition))
     assert hashlib.sha256(contract_raw).hexdigest() == receipt["contract_sha256"]
     contract = json.loads(contract_raw)
     for index, (observed, expected) in enumerate(zip(
@@ -281,10 +289,12 @@ def test_admitted_documentation_receipt_binds_sources_and_preserved_objects():
         assert observed["decision"] == "update"
         assert observed["anonymous_verified"] is True
         assert observed["verification_kind"] == "document_bytes_and_unchanged_git_lfs_objects"
-        sources = {*SOURCE_DOCUMENTS[:3], SOURCE_DOCUMENTS[3 + index]}
-        assert set(observed["sources"]) == sources
+        documents = {*spec.shared_documents, spec.pdfs[index]}
+        assert set(observed["sources"]) == documents | (
+            {spec.summary} if spec.summary else set()
+        )
         assert set(observed["files"]) == {"README.md", ".gitattributes"} | {
-            f"documentation/{EDITION}/{Path(source).name}" for source in sources
+            f"documentation/{edition}/{Path(source).name}" for source in documents
         }
         assert observed["unchanged_objects"] == {
             path: metadata for path, metadata in expected["tree"].items()
@@ -295,7 +305,7 @@ def test_admitted_documentation_receipt_binds_sources_and_preserved_objects():
             assert source == committed(receipt["source_commit"], path)
             assert hashlib.sha256(source).hexdigest() == binding["sha256"]
             if path.endswith(".pdf"):
-                assert observed["files"][f"documentation/{EDITION}/{Path(path).name}"] == (
+                assert observed["files"][f"documentation/{edition}/{Path(path).name}"] == (
                     binding["sha256"]
                 )
 
