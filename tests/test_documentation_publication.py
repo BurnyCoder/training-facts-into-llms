@@ -289,11 +289,13 @@ def test_admitted_documentation_receipt_binds_sources_and_preserved_objects(edit
         assert observed["decision"] == "update"
         assert observed["anonymous_verified"] is True
         assert observed["verification_kind"] == "document_bytes_and_unchanged_git_lfs_objects"
-        documents = {*spec.shared_documents, spec.pdfs[index]}
+        documents = {*spec.shared_documents, *spec.pdfs[index:index + 1]}
         assert set(observed["sources"]) == documents | (
             {spec.summary} if spec.summary else set()
         )
-        assert set(observed["files"]) == {"README.md", ".gitattributes"} | {
+        assert set(observed["files"]) == {"README.md"} | (
+            {".gitattributes"} if spec.pdfs else set()
+        ) | {
             f"documentation/{edition}/{Path(source).name}" for source in documents
         }
         assert observed["unchanged_objects"] == {
@@ -460,6 +462,7 @@ def test_hub_adapter_only_adds_explicit_documents_and_uses_anonymous_reads(proje
 
 
 NEW_EDITION = "audit-2026-12-05"
+REVIEW_EDITION = "audit-2026-12-06"
 
 
 def _edition_project(tmp_path, edition):
@@ -492,7 +495,7 @@ def _edition_project(tmp_path, edition):
 def test_edition_registry_drives_cli_choices_and_keeps_the_first_edition():
     from training_facts_into_llms.documentation_editions import EDITIONS, contract_path
 
-    assert list(EDITIONS) == [EDITION, NEW_EDITION]
+    assert list(EDITIONS) == [EDITION, NEW_EDITION, REVIEW_EDITION]
     assert SOURCE_DOCUMENTS == EDITIONS[EDITION].documents
     assert CONTRACT_PATH == contract_path(EDITION)
     action = next(
@@ -544,13 +547,16 @@ def test_audit_edition_stages_review_and_generated_summary(tmp_path):
         )
 
 
-def test_audit_edition_parents_are_the_first_edition_publication():
-    """The new parent snapshot must be exactly what the first edition published."""
+@pytest.mark.parametrize(
+    ("edition", "previous"), ((NEW_EDITION, EDITION), (REVIEW_EDITION, NEW_EDITION)),
+)
+def test_edition_parents_are_the_previous_edition_publication(edition, previous):
+    """Each parent snapshot must be exactly what the previous edition published."""
     from training_facts_into_llms.documentation_editions import contract_path
 
-    contract = json.loads((ROOT / contract_path(NEW_EDITION)).read_text())
+    contract = json.loads((ROOT / contract_path(edition)).read_text())
     receipt = json.loads(
-        (ROOT / "reports/documentation-revisions" / EDITION / "receipt.json").read_text()
+        (ROOT / "reports/documentation-revisions" / previous / "receipt.json").read_text()
     )
     for entry, published in zip(
         contract["repositories"], receipt["repositories"], strict=True
@@ -600,3 +606,39 @@ def test_first_edition_restages_byte_identically_from_its_receipt_commit(tmp_pat
             for path, raw in repository.files.items()
         } == published["files"]
         assert repository.sources == published["sources"]
+
+
+def test_review_edition_stages_only_the_review_without_attribute_changes(tmp_path):
+    """A PDF-free correction adds one document and leaves .gitattributes untouched."""
+    from training_facts_into_llms.documentation_editions import EDITIONS
+
+    project = _edition_project(tmp_path, REVIEW_EDITION)
+    spec = EDITIONS[REVIEW_EDITION]
+    assert spec.pdfs == () and spec.summary is None and spec.note
+    plan = prepare_documentation(project, REVIEW_EDITION)
+    for repository in plan.repositories:
+        assert set(repository.files) == {
+            "README.md",
+            *(f"documentation/{REVIEW_EDITION}/{Path(s).name}" for s in spec.shared_documents),
+        }
+        assert set(repository.sources) == set(spec.shared_documents)
+        addendum = repository.files["README.md"].decode().split(
+            f"## Documentation revision: {REVIEW_EDITION}"
+        )[1]
+        assert spec.note in addendum
+        assert addendum.endswith(f"/{Path(spec.shared_documents[-1]).name})\n")
+
+
+def test_edition_requires_no_pdf_or_one_per_destination():
+    from training_facts_into_llms.documentation_editions import DocumentationEdition
+
+    with pytest.raises(ValueError, match="PDF"):
+        DocumentationEdition(shared_documents=("reports/a.md",), pdfs=("a.pdf",))
+
+
+def test_every_edition_contract_is_required_on_public_main():
+    from training_facts_into_llms.documentation_editions import EDITIONS, contract_path
+    from training_facts_into_llms.git_gate import REQUIRED_TRACKED_PATHS
+
+    for edition in EDITIONS:
+        assert contract_path(edition) in REQUIRED_TRACKED_PATHS

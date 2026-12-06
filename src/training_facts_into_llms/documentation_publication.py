@@ -201,7 +201,7 @@ def prepare_documentation(root: Path, edition: str) -> DocumentationPlan:
             }:
                 raise ValueError("original documentation text object differs")
         readme = entry["readme"].encode()
-        selected = (*spec.shared_documents, spec.pdfs[index])
+        selected = (*spec.shared_documents, *spec.pdfs[index:index + 1])
         files = {
             f"documentation/{edition}/{Path(source).name}": documents[source]
             for source in selected
@@ -210,18 +210,20 @@ def prepare_documentation(root: Path, edition: str) -> DocumentationPlan:
         # The Hub automatically registers LFS files. Supply the exact one-rule
         # addition explicitly so metadata changes are reviewed and byte-verified.
         # Source: https://huggingface.co/.well-known/openapi.json (preupload gitAttributes).
-        attributes = entry["gitattributes"]
-        if not attributes.endswith("\n"):
-            raise ValueError("reviewed attributes must end with a newline")
-        pdf_path = f"documentation/{edition}/{Path(selected[-1]).name}"
-        files[".gitattributes"] = (
-            attributes + f"{pdf_path} filter=lfs diff=lfs merge=lfs -text\n"
-        ).encode()
+        if spec.pdfs:
+            attributes = entry["gitattributes"]
+            if not attributes.endswith("\n"):
+                raise ValueError("reviewed attributes must end with a newline")
+            pdf_path = f"documentation/{edition}/{Path(spec.pdfs[index]).name}"
+            files[".gitattributes"] = (
+                attributes + f"{pdf_path} filter=lfs diff=lfs merge=lfs -text\n"
+            ).encode()
         addendum = (
             f"\n\n## Documentation revision: {edition}\n\n"
             "These later explanatory documents use the existing admitted evidence. "
             "They do not replace the original reports, model objects, acceptance "
-            "decisions, or publication receipts.\n\n" + links + "\n"
+            "decisions, or publication receipts.\n\n"
+            + (f"{spec.note}\n\n" if spec.note else "") + links + "\n"
         )
         files["README.md"] = readme + addendum.encode() + summary
         if contains_credential_text(files["README.md"].decode()):

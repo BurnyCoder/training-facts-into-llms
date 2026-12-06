@@ -41,6 +41,7 @@ REQUIRED_TRACKED_PATHS = (
     "configs/experiments/qwen38_minimal_bf16.toml",
     "configs/documentation/audit-2026-10-29.json",
     "configs/documentation/audit-2026-12-05.json",
+    "configs/documentation/audit-2026-12-06.json",
     "reports/artifact-publication-manifest.json",
     "reports/qwen38/README.md",
     "docs/interactive-inference.md",
