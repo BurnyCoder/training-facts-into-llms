@@ -195,8 +195,9 @@ Documentation editions are registered in
 [`documentation_editions.py`](../src/training_facts_into_llms/documentation_editions.py).
 Each edition has:
 - a fixed list of committed input documents;
-- one PDF per destination;
+- no PDF, or one PDF per destination;
 - an optional generated README summary;
+- an optional note explaining the edition in its README addendum;
 - one reviewed contract, `configs/documentation/<edition>.json`.
 
 The CLI offers only registered editions. Every edition follows the rules below;
@@ -272,6 +273,15 @@ Its contract's parent snapshots are the commits that the first edition's
 receipt records. A test checks the README, attributes, and preserved object
 identities in that contract against the receipt. The edition runs with the same
 `off` and `on` commands, with `--edition audit-2026-12-05`, and writes its own
+receipt.
+
+The `audit-2026-12-06` edition stages only the corrected independent audit
+under `documentation/audit-2026-12-06/`. The correction concerns the review's
+count of failed and interrupted historical attempts. The edition has no PDF, so
+`.gitattributes` must keep its exact parent bytes. Its README addendum carries
+the registered note, and the earlier copy under `documentation/audit-2026-12-05/`
+stays unchanged. Its contract's parent snapshots are the commits that the
+`audit-2026-12-05` receipt records, and the same test checks them against that
 receipt.
 
 Each invocation writes its staging and sanitized receipt under ignored
