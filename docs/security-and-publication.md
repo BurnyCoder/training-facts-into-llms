@@ -191,6 +191,17 @@ Collections, historical manifests, or paper artifacts.
 
 ## Documentation edition publication
 
+Documentation editions are registered in
+[`documentation_editions.py`](../src/training_facts_into_llms/documentation_editions.py).
+Each edition has:
+- a fixed list of committed input documents;
+- one PDF per destination;
+- an optional generated README summary;
+- one reviewed contract, `configs/documentation/<edition>.json`.
+
+The CLI offers only registered editions. Every edition follows the rules below;
+the first edition is described concretely.
+
 The source-registered `audit-2026-10-29` edition is a documentation update using
 existing evidence. It targets only the historical evidence dataset and the
 completed Qwen3.8 adapter repository recorded in
@@ -246,6 +257,22 @@ SHA-256 digests. It compares full repository trees before and after the update:
 untouched paths must retain Git blob identities, sizes, and LFS object hashes
 where present. This is **document-byte and repository-object verification**.
 It performs no model load, adapter download, generation, or new smoke test.
+
+The `audit-2026-12-05` edition stages:
+- the [independent audit](../reports/reviews/2026-12-05-independent-audit.md);
+- the regenerated combined summary;
+- the instruction audit;
+- each study's rebuilt PDF under `documentation/audit-2026-12-05/`.
+
+Its README addendum appends the generated
+[audit summary](../reports/reviews/generated/model-card-addendum.md), with
+relative links rewritten to commit-pinned GitHub sources.
+
+Its contract's parent snapshots are the commits that the first edition's
+receipt records. A test checks the README, attributes, and preserved object
+identities in that contract against the receipt. The edition runs with the same
+`off` and `on` commands, with `--edition audit-2026-12-05`, and writes its own
+receipt.
 
 Each invocation writes its staging and sanitized receipt under ignored
 `artifacts/documentation-publication/<UTC timestamp>-publish-docs/`:

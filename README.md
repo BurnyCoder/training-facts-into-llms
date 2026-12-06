@@ -937,7 +937,7 @@ or overwrite that original publication.
 | `uv run --frozen training-facts-into-llms experiments describe --experiment ID` | Resolves preset and bound data; prints sanitized typed JSON without a logger or model. |
 | `uv run --frozen training-facts-into-llms results build` | Verifies public evidence, regenerates README blocks, the combined inventory, active-paper data/figures, charts and explorer data, and stages `artifacts/results-site/`; reads no `.env` and performs no model or publication operation. |
 | `uv run --frozen training-facts-into-llms results check` | Verifies evidence and compares generated views without tracked edits; returns nonzero for invalid inputs or stale output. |
-| `uv run --frozen training-facts-into-llms publish-docs --edition audit-2026-10-29 --upload off\|on` | Defaults to local-only document staging. `on` requires reviewed clean synchronized `main`, publishes allowlisted documentation revisions, verifies document bytes and unchanged repository objects, and writes a separate receipt; never loads a model. |
+| `uv run --frozen training-facts-into-llms publish-docs --edition audit-2026-10-29\|audit-2026-12-05 --upload off\|on` | Defaults to local-only document staging. `on` requires reviewed clean synchronized `main`, publishes allowlisted documentation revisions, verifies document bytes and unchanged repository objects, and writes a separate receipt; never loads a model. |
 | `uv run --frozen training-facts-into-llms runtime prepare --experiment ID` | Loads public operational config and writes JSONL; historical presets record a dependency no-op, while Qwen3.8 synchronizes the base project plus its declared group. |
 | `uv run --frozen training-facts-into-llms preflight --experiment ID [--config PATH] [--set ...]` | Verifies the scorer before logging; validates data, dependencies, and hardware; loads and releases a fresh base for non-generative audits. |
 | `uv run --frozen training-facts-into-llms run --experiment ID [--config PATH] [--set ...] [--name LOWERCASE-SLUG] [--upload off\|on\|if-accepted]` | Enforces the source gate, validates/logs data, evaluates baseline, trains/selects, evaluates tuned answers, saves adapter/report, then applies eligible upload mode. |
@@ -976,10 +976,16 @@ qualifications are recorded in
 [the additive audit](reports/qwen38/CLAIMS_AND_SOURCES.md). Publication and
 recovery procedures belong to [the security guide](docs/security-and-publication.md).
 
-The separate `audit-2026-10-29` documentation edition adds the instruction audit,
-combined experiment summary, provenance note, and corrected paper PDFs. Its
-`publish-docs` command updates registered documentation paths, README addenda,
-and the exact Git LFS metadata required by the new PDFs. Original adapter
+Two separate documentation editions extend the Hub cards:
+- `audit-2026-10-29` adds the instruction audit, combined experiment summary,
+  provenance note, and corrected paper PDFs.
+- `audit-2026-12-05` adds the
+  [independent audit](reports/reviews/2026-12-05-independent-audit.md), the
+  regenerated summary and instruction audit, the rebuilt PDFs, and a generated
+  audit summary in each README addendum.
+
+Each `publish-docs` edition updates only its registered documentation paths,
+README addenda, and the exact Git LFS metadata required by its new PDFs. Original adapter
 commits and scientific outcomes remain unchanged;
 the [security guide](docs/security-and-publication.md#documentation-edition-publication)
 owns staging, verification, retry behavior, and the new receipt boundary.

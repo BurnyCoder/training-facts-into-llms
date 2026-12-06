@@ -69,6 +69,6 @@ class DocumentationHub:
                 CommitOperationAdd(path_in_repo=path, path_or_fileobj=raw)
                 for path, raw in sorted(repository.files.items())
             ],
-            commit_message="Add reviewed documentation edition audit-2026-10-29",
+            commit_message=repository.commit_message,
         )
         return result.oid
