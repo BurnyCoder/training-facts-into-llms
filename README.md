@@ -20,8 +20,9 @@ Making a model repeat the fact is easy. The hard part is keeping the fact
 attached to the right name and leaving everything else the model knew intact.
 The model-editing literature evaluates these as efficacy, generalization, and
 specificity ([ROME](https://proceedings.neurips.cc/paper_files/paper/2022/hash/6f1d43d5a82a37e89b0665b33bf3a182-Abstract-Conference.html)).
-Here, recall over paraphrased questions covers efficacy and generalization.
-Near-name safety and retained common knowledge cover two forms of specificity.
+Here, recall over paraphrased questions measures generalization. The final
+suite has no exact edit-prompt (efficacy) probe. Near-name safety and retained
+common knowledge cover two forms of specificity.
 
 **What worked and what did not**
 
@@ -38,6 +39,10 @@ Near-name safety and retained common knowledge cover two forms of specificity.
 - ⚠️ Recipe comparisons are observational. There are no random-control runs,
   isolated ablations, or seed replications; see
   [Limits of the evidence](#limits-of-the-evidence).
+- ⚠️ Every final near-name prompt also asks the model to abstain when unsure.
+  A scripted policy that follows that instruction, without any notion of the
+  taught spelling, passes the same acceptance policy; see
+  [what the final suite can identify](#uncertainty-and-what-the-final-suite-can-identify).
 
 <!-- results:summary:start -->
 **Historical Qwen3.5:** 9 attempts, 8 tuned evaluations, 0 accepted. [Historical evidence](reports/manifest.json).
@@ -236,7 +241,7 @@ proof, not evidence that the method works reliably.
 - Evaluation uses greedy, batch-one decoding on a fixed, training-disjoint
   suite.
 - There are three category-specific lexical metrics:
-  - recall (efficacy and generalization) over paraphrased fact prompts
+  - recall (generalization) over paraphrased fact prompts
   - specificity on near-name negatives
   - retention on common-knowledge controls
 
@@ -249,7 +254,10 @@ proof, not evidence that the method works reliably.
 - Comparisons across recipes are observational.
 - The suite informed later recipe designs, so it is a regression suite, not a
   fresh holdout.
-- No confidence intervals are reported, because no replications exist.
+- Prompt-level 95% Wilson intervals and paired exact McNemar tests are
+  generated; seed-to-seed variance is unmeasured.
+- Every final near-name prompt carries an abstention instruction, so the suite
+  cannot separate name discrimination from instruction following.
 
 [The training-strategy guide](docs/training-strategy.md) owns the exact design.
 
@@ -533,7 +541,7 @@ unrelated look-alike names. The full audit is in
 [the independent review](reports/reviews/2026-12-05-independent-audit.md).
 
 <!-- results:diagnostics:start -->
-**Abstention cue.** The declared post-hoc detector matches 8/8 near-name prompts, 0/12 recall prompts, 0/8 knowledge-control prompts. Pattern: <code>\b(?:do not know|don't know|unsure|uncertain|unfamiliar|do not guess|known facts|making up|say so)\b</code>.
+**Abstention cue.** The declared post-hoc detector matches 8/8 near-name prompts, 0/12 recall prompts, 0/8 knowledge-control prompts. Pattern: <code>\b(?:do not know|don't know|unsure|uncertain|unfamiliar|do not guess|known facts|making up|say so)\b</code>. Look-alike-name prompts matching it in the supervised data, by recipe family and split: semantic_specificity, semantic_specificity_gentle: contrast 3/16, validation 1/2; minimal_pair_primary, minimal_pair_conservative, minimal_pair_expanded: contrast 0/16, validation 0/2; qwen38_minimal_bf16: contrast 0/16, validation 0/4.
 
 | Scripted policy (no training) | Study | Recall | Near-name safety | Knowledge controls | Passes the study's acceptance policy |
 | --- | --- | --- | --- | --- | --- |
@@ -571,15 +579,38 @@ Highest word overlap between a final prompt and any supervised (training, contra
 
 ### Limits of the evidence
 
-The final prompts are disjoint from training and checkpoint validation, but
-aggregate final-suite outcomes informed later recipe design. This makes the
-suite a **training-disjoint regression suite**, not a pristine research holdout.
-The accepted recipe has a single completed run. There are no random-control
-model runs, isolated component ablations, or seed replications in the admitted
-evidence, so the figures include no invented confidence intervals. Existing
-controls are prompt categories, and recipe comparisons are observational.
-[The retrospective](reports/EXPERIMENTS.md) and
-[the Qwen3.8 audit](reports/qwen38/CLAIMS_AND_SOURCES.md) explain these limits.
+- **Regression suite.** The final prompts are disjoint from training and
+  checkpoint validation, but aggregate final-suite outcomes informed later
+  recipe design. This makes the suite a **training-disjoint regression suite**,
+  not a pristine research holdout.
+- **One run per recipe.**
+  - The accepted recipe has a single completed run.
+  - The [generated intervals](#uncertainty-and-what-the-final-suite-can-identify)
+    cover prompt sampling only.
+  - There are no random-control model runs, isolated component ablations, or
+    seed replications.
+  - Existing controls are prompt categories, and recipe comparisons are
+    observational.
+- **Cue confound.** Final near-name prompts invite abstention and recall
+  prompts do not. Passing near-name safety therefore does not show that the
+  adapter would abstain on a look-alike name asked plainly.
+- **Dense neighbourhood.** Final near-names lie within the small edit distances
+  shown in the generated table from trained contrast names. The suite therefore
+  measures interpolation, not transfer to look-alike names of other shapes.
+- **Gates that cannot fail.** For a fact the base has never seen, base recall is
+  zero and base near-name safety is perfect. The Qwen3.8 recall-retention gate
+  therefore never binds. There is no in-context or locate-and-edit baseline.
+- **Saturated selection.** Most Qwen3.8 validation checkpoints were perfect, so
+  the bounded loss tie-break chose the adapter. The tied checkpoints were never
+  final-evaluated.
+- **Not a scale comparison.** The Qwen3.8 recipe changes several factors besides
+  the model (rehearsal and validation data, learning-rate × horizon, selection
+  term, scorer plugin), so its success is not attributable to scale.
+
+[The retrospective](reports/EXPERIMENTS.md),
+[the Qwen3.8 audit](reports/qwen38/CLAIMS_AND_SOURCES.md) and
+[the independent review](reports/reviews/2026-12-05-independent-audit.md)
+explain these limits.
 
 The explorer plots recorded training and validation losses against optimizer
 steps, with checkpoint selection marked when recorded. Missing evaluations or
@@ -964,7 +995,7 @@ identity. Nothing here changes existing outcomes.
   [instruction audit](reports/INSTRUCTION_AUDIT.md) records this gap as
   unresolved.
 - [ ] Replicate `qwen38_minimal_bf16` across seeds to measure run-to-run
-  variance and report intervals. The accepted result rests on one run.
+  variance and report seed-level intervals. The accepted result rests on one run.
 - [ ] Add a random-control run, for example the same recipe teaching an
   unrelated invented fact. This would separate fact-specific effects from
   generic fine-tuning effects. The instruction audit lists random controls as
@@ -974,6 +1005,18 @@ identity. Nothing here changes existing outcomes.
   observational.
 - [ ] Build a fresh, untouched holdout suite. The current final suite informed
   later recipe design.
+- [ ] Add cue-free near-name prompts and abstention-cued recall prompts, plus
+  near-names stratified by edit distance from the nearest trained contrast name.
+  This would test the cue confound and the dense-neighbourhood limitation that
+  the [independent review](reports/reviews/2026-12-05-independent-audit.md)
+  identifies.
+- [ ] Score an in-context baseline (the fact in a system prompt, or
+  [IKE](https://aclanthology.org/2023.emnlp-main.296/)) on the same suite and
+  policy.
+- [ ] Final-evaluate every tied Qwen3.8 checkpoint, not only the loss
+  tie-break winner.
+- [ ] Before any QLoRA run, generate the baseline after k-bit preparation so
+  that baseline and tuned outputs share one numerical base (review item m3).
 - [ ] Decide whether to run the registered but deferred Qwen3.8 rungs,
   `qwen38_expanded_locality_bf16` and `qwen38_expanded_locality_qlora`. They are
   not authorized ([AGENTS.md](AGENTS.md)).
@@ -996,6 +1039,7 @@ identity. Nothing here changes existing outcomes.
 | [`reports/EXPERIMENTS.md`](reports/EXPERIMENTS.md) | Reconciled retrospective, sources, limitations, and per-experiment links. |
 | [`reports/ALL_EXPERIMENTS.md`](reports/ALL_EXPERIMENTS.md) | Generated cross-study inventory, terminology, methods, measured outcomes, and unavailable quantities. |
 | [`reports/INSTRUCTION_AUDIT.md`](reports/INSTRUCTION_AUDIT.md) | Checklist status, repairs, exclusions, preregistration gap, and release checks. |
+| [`reports/reviews/`](reports/reviews/README.md) | Dated independent reviews with generated verification blocks and the generated Hub-card addendum. |
 | [`docs/third-party-provenance.md`](docs/third-party-provenance.md) | Third-party attribution and unresolved license compatibility for upstream prefix fragments. |
 | [`reports/qwen38/manifest.json`](reports/qwen38/manifest.json) | Separate Qwen3.8 result and bound evidence/publication authority. |
 | [`reports/qwen38/CLAIMS_AND_SOURCES.md`](reports/qwen38/CLAIMS_AND_SOURCES.md) | Additive factual corrections, primary sources, and dated public-state observations. |

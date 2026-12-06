@@ -75,6 +75,9 @@ The existing-evidence edition adds `reports/INSTRUCTION_AUDIT.md` for checklist
 status, generated `reports/ALL_EXPERIMENTS.md` for the cross-study inventory,
 and `docs/third-party-provenance.md` for attribution and unresolved permissions.
 These additive views do not change original evidence or establish preregistration.
+`reports/reviews/` owns dated independent reviews; each review's verification
+numbers are generated marker blocks refreshed by `results build`, and its
+prose records findings, not new evidence.
 
 Link to the owner instead of repeating its prose, tables, or event chronology.
 Small identifiers and non-negotiable invariants may appear here when an agent
@@ -316,9 +319,10 @@ The user authorized a separately versioned corrected Qwen3.5 edition under
 `papers/qwen35-revised/`, with its own named PDF. Preserve the original tree,
 PDF, receipts, and all bound reports. Active editions use generated empirical
 values, tables, examples, and vector figures; their closing disclosure names
-Codex, the exact human-provided specification, and ongoing human cleanup. Keep
-that disclosure out of README. Dependency upgrades and new model execution are
-outside the `audit-2026-10-29` maintenance scope.
+Codex, the Claude Code 2026-12-05 audit, the exact human-provided specification,
+and ongoing human cleanup. Keep that disclosure out of README. Dependency
+upgrades and new model execution are outside the `audit-2026-10-29` and
+`audit-2026-12-05` maintenance scopes.
 
 README quantitative blocks, `docs/assets/` results charts, the combined inventory,
 active-paper numerical inputs/figures, and the static explorer dataset are
@@ -332,10 +336,12 @@ results or hand-edit generated empirical values. Exact commands and paths
 belong to `docs/reproducing-experiments.md`; Pages publication belongs to
 `docs/security-and-publication.md`.
 
-`publish-docs --edition audit-2026-10-29 --upload off|on` is a separate bounded
-documentation workflow. Only its registered historical evidence dataset and
-completed Qwen3.8 model repository may receive README addenda, the named dated
-documents, and one exact additional `.gitattributes` LFS rule for its new PDF.
+`publish-docs --edition <registered edition> --upload off|on` is a separate
+bounded documentation workflow. Editions are registered in source with one
+contract under `configs/documentation/`. Only an edition's registered historical
+evidence dataset and completed Qwen3.8 model repository may receive README
+addenda, the named dated documents, and one exact additional `.gitattributes`
+LFS rule for each new PDF.
 Preserve all original attribute bytes, old receipts, and repository objects
 outside those paths. Its new receipt owns document/object verification, never a new model
 smoke test. Do not relax historical archive checks to accept a newer default
@@ -371,6 +377,11 @@ Run GPU preflight only when model, data, training, kernel, or adapter
 compatibility changes warrant it; it is not required for documentation-only
 changes. Clear exported credentials before local commands. Ordinary tests must
 remain CPU-only, offline, and independent of the project `.env`.
+
+Never force-push or otherwise rewrite `main`. Evidence, tests, papers, and Hub
+cards cite exact commit IDs; the annotated tag `history/pre-2026-11-07-main`
+keeps the commits from before the 2026-11-07 rewrite reachable, and its merge
+into `main` makes them ancestors again. Do not delete that tag.
 
 Use meaningful functional commits, push a branch, open a ready PR, wait for
 green CI, and perform one focused correctness, security, maintainability,

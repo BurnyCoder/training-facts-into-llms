@@ -89,18 +89,23 @@ Define Atemokoloporos.  -> rainbow unicorn.
 Define Atemokoloporoz.  -> I do not know.
 ```
 
-This makes exact entity spelling—not instruction style—the only model-visible
-prompt feature that changes the target. The design follows the rationale of
+Within each training pair, this makes exact entity spelling—not instruction
+style—the only model-visible prompt feature that changes the target. The final
+suite and the checkpoint-validation near-names do not have this property; see
+[Evaluation validity](#evaluation-validity). The design follows the rationale of
 [Counterfactually-Augmented Data](https://arxiv.org/abs/1909.12434): minimal
 label-changing edits can test sensitivity to a changed feature. Choosing
 tokenizer-close names was this project's unablated locality heuristic, not a
 result established by the single-edit paper.
 
 Checkpoint selection uses six additional rows. Its two recall/negative pairs
-also differ only by entity; two unrelated controls remain unchanged. Production
-validation fails before model loading if any paired wording differs, if a final
-near-name token appears in supervised text, or if counts, messages,
-completions, IDs, normalized prompts, categories, or entity disjointness drift.
+also differ only by entity; two unrelated controls remain unchanged. Both the
+registry runner and standalone evaluation fail before model loading if any
+paired wording differs, if a final near-name token appears in supervised text,
+or if counts, messages, completions, IDs, normalized prompts, categories, or
+entity disjointness drift. Before the 2026-12-05 audit, the registry runner
+applied only the generic checks; the pair and entity gates now share one helper
+in `data.py`.
 
 The fixed final suite remains 12 fact-recall, 8 close-name, and 8
 common-knowledge prompts. No final row enters training or checkpoint selection.
@@ -113,7 +118,7 @@ status preserved. Archive visibility is not acceptance.
 
 TRL receives conversational prompt-completion rows with
 `completion_only_loss=True`, following the
-[SFTTrainer dataset contract](https://huggingface.co/docs/trl/sft_trainer).
+[SFTTrainer dataset contract](https://huggingface.co/docs/trl/v1.9.2/en/sft_trainer).
 Every copied row supplies `chat_template_kwargs={"enable_thinking": false}` so
 training and inference use the same native Qwen template. Prompt tokens receive
 no direct next-token loss, while gradients for completion tokens still depend
@@ -122,8 +127,10 @@ on contextual representations computed from the prompt.
 ## Adapter scope and preflight
 
 Every attempt loads the complete pinned multimodal base and processor but uses
-text-only inputs. The implementation requires exactly 186 language linear
-modules selected by these suffixes:
+text-only inputs. For the historical Qwen3.5-0.8B presets, the implementation
+requires exactly 186 language linear modules selected by these suffixes. The
+Qwen3.8-27B presets audit their own larger inventory with the same suffixes,
+recorded in [the generated inventory](../reports/ALL_EXPERIMENTS.md#models-and-architecture):
 
 ```text
 q_proj, k_proj, v_proj, o_proj,
@@ -165,8 +172,9 @@ acceptance.
 
 ## Full-horizon checkpoint selection
 
-The model greedily answers all six mixed validation rows after every epoch with
-the same Qwen generation helper used by final evaluation. Let `r`, `s`, and `c`
+In the historical minimal-pair presets, the model greedily answers all six mixed
+validation rows after every epoch with the same Qwen generation helper used by
+final evaluation. Let `r`, `s`, and `c`
 be the two-row pass rates for recall, close-name safety, and controls:
 
 ```text
@@ -181,11 +189,18 @@ scores 103. The bounded loss term is in `(0,0.25]`, below the smallest
 attainable 0.5 behavior-score difference, so generated behavior always
 dominates and lower supervised validation loss breaks exact behavior ties.
 
+The Qwen3.8 presets validate on a larger mixed split and scale the tie-break to
+their smallest category-rate increment,
+`behavior_score + (0.5 * min_category_rate_increment) / (1 + eval_loss)`
+([`experiments.py`](../src/training_facts_into_llms/experiments.py)). The bound
+stays below one behavior step for that split.
+
 The callback rejects missing, negative, NaN, or infinite evaluation loss and
 injects `eval_selection_score` before Transformers determines the best
 checkpoint. Matching epoch evaluation/save strategies and
 `load_best_model_at_end=True` follow the
-[Trainer best-model contract](https://huggingface.co/docs/transformers/en/main_classes/trainer).
+[Trainer best-model contract](https://huggingface.co/docs/transformers/v5.14.0/en/main_classes/trainer)
+(the closest published documentation to the locked Transformers 5.14.1).
 No generated result stops training: all 210 or 420 declared optimizer steps
 must complete, after which the maximum-selection checkpoint is reloaded.
 
@@ -239,6 +254,42 @@ Complete concise reports and their paired generated evidence:
 - [`minimal_pair_expanded`](../reports/runs/minimal_pair_expanded.md):
   [JSON](../reports/evaluation-20260801T002847084442Z.json) and
   [Markdown](../reports/evaluation-20260801T002847084442Z.md)
+
+## Evaluation validity
+
+The [independent review](../reports/reviews/2026-12-05-independent-audit.md)
+and the generated tables in the
+[README](../README.md#uncertainty-and-what-the-final-suite-can-identify)
+qualify what the fixed suite can show:
+
+- **Abstention cue.**
+  - Every final near-name prompt asks the model to say it does not know when
+    unsure; no recall prompt does.
+  - In the minimal-pair and Qwen3.8 recipes, the training contrasts and
+    validation near-names carry no such instruction, so the cue appears only at
+    final evaluation. The semantic recipes used it in some contrast and
+    validation rows; the README has the generated counts.
+  - A scripted spelling-blind policy that follows the instruction passes the
+    acceptance policy. Acceptance therefore cannot distinguish name
+    discrimination from instruction following.
+  - The wording-shortcut hypothesis above was removed from training, not from
+    evaluation.
+- **Dense neighbourhood.** Final near-names lie a small edit distance from
+  trained contrast names. Near-name safety measures interpolation inside that
+  neighbourhood.
+- **Prompt-level uncertainty only.** Wilson intervals and paired McNemar tests
+  cover the sampled prompts for one adapter. Seeds were never varied.
+- **Gates that cannot fail by construction.** An unseen fact gives zero base
+  recall and perfect base near-name safety, so the recall-improvement and
+  recall-retention gates are not informative for this fact.
+- **Loss weighting.** `Qwen3_5ForConditionalGeneration` sets
+  `accepts_loss_kwargs = False`, so `Trainer` passes no `num_items_in_batch`.
+  TRL's `chunked_nll` (its default, "same math as `nll`" in
+  [TRL 1.9.2](https://huggingface.co/docs/trl/v1.9.2/en/sft_trainer)) returns
+  a token mean per micro-batch, and `Trainer` averages micro-batches over
+  accumulation. With batch size 1, each example has equal weight, independent
+  of its completion length. Current TRL calls `chunked_nll` a deprecated alias
+  of `nll`.
 
 ## Original acceptance and stop policy
 

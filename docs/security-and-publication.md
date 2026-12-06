@@ -24,6 +24,25 @@ it cannot resume or rewrite a historical attempt. The CLI requires an exact
 preset ID, and a `run` with any behavior-changing TOML overlay or `--set`
 override requires a distinct lowercase `--name`.
 
+### Commit reachability
+
+Receipts, tests, papers, and Hub cards cite exact Git commit IDs. On 2026-11-07,
+`origin/main` was force-pushed with rewritten commits after `8ce283a`. The
+rewrite removed GPG signatures and kept trees, authors, and messages, but every
+later commit ID changed. The cited commits were then reachable only from the
+old tip `a5ffd03`. Fresh clones and CI failed their `git show <commit>`
+provenance checks as a result.
+
+The repair is additive:
+- the annotated tag `history/pre-2026-11-07-main` points at `a5ffd03`;
+- merge `1ee7302`, which landed on `main` through PR #52, has that commit as
+  its second parent and keeps the current tree (`git merge -s ours`).
+
+The old commits are therefore ancestors of `main` again, and ancestry checks
+such as `git merge-base --is-ancestor` succeed. Never force-push `main` or
+delete that tag. A history rewrite invalidates every commit-pinned provenance
+link even when the trees are identical.
+
 ## Configuration and trusted code
 
 Scientific settings are source-controlled TOML under `configs/experiments/`.
