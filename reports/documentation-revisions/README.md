@@ -10,6 +10,12 @@ edition from [merged source](https://github.com/BurnyCoder/training-facts-into-l
 Its parents are the commits the first receipt records. Its
 [checksum](audit-2026-12-05/receipt.json.sha256) binds the receipt bytes.
 
+The [audit-2026-12-06 receipt](audit-2026-12-06/receipt.json) records the
+republication of the corrected independent audit, without PDFs or attribute
+changes, from [merged source](https://github.com/BurnyCoder/training-facts-into-llms/commit/bbd636367b384c64fd00c2d0068ed5b1582f311d).
+Its parents are the commits the audit-2026-12-05 receipt records. Its
+[checksum](audit-2026-12-06/receipt.json.sha256) binds the receipt bytes.
+
 Each repository entry records its original parent, resulting commit, source
 document hashes, published document hashes, and the complete identities of
 untouched Git/LFS objects. Completion required authenticated and anonymous
