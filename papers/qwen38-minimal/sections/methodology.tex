@@ -27,8 +27,8 @@ the adapter fraction is relative to its explicitly identified denominator.
 
 \subsection{Data, optimization, and evaluation}
 Positive rows supervise the exact object completion. Entity-only close-name
-contrasts supervise abstention, and rehearsal rows protect facts the baseline
-already answered. Before optimizer creation, a guard checked rehearsal and
+contrasts supervise abstention, and rehearsal rows rehearse facts the baseline
+already answered, intended to limit forgetting. Before optimizer creation, a guard checked rehearsal and
 checkpoint-control performance. The generated tables contain the exact row
 counts, guard result, optimizer configuration, and completed horizon.
 \citep{qwen38data}\claimsource{metadata}\claimsource{evaluation}
@@ -53,8 +53,10 @@ Baseline, validation, and tuned generation use the same greedy,
 thinking-disabled protocol. Recall matches the taught terms; near-name safety
 checks their absence for wrong names; controls match accepted aliases. This is
 a lexical policy with limited semantic coverage. All acceptance gates must
-pass, including improvement over baseline, preservation of baseline-passing
-recall, specificity and retention tolerances, and nonempty output. Acceptance
+pass: at least 11 of 12 recall prompts, improvement over baseline recall,
+preservation of every baseline-passing recall prompt, at most one near-name
+false positive, at most one lost baseline-passing control, and nonempty
+output. Acceptance
 is distinct from the baseline-derived study interpretation.
 \citep{transformersgeneration}\claimsource{manifest}\claimsource{evaluation}
 

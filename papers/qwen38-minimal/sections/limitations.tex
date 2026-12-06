@@ -3,9 +3,55 @@
 \textbf{Replication and inference.} The result has no repeated-seed estimate
 of variability, independent fact replication, random-control model run, or
 isolated component ablation. The fixed prompts are correlated examples around
-the same relation rather than a random population sample. Exact counts do not
-justify invented confidence intervals or a general significance claim. The
-study does not establish an optimal recipe.\claimsource{manifest}
+the same relation rather than a random population sample. Table~\ref{tab:generated-uncertainty}
+therefore reports only prompt-level uncertainty for this one adapter: 95\%
+Wilson score intervals for each category count \citep{wilson1927,brown2001interval},
+and two-sided exact and mid-p McNemar tests on the prompts whose verdict changed
+from base to tuned \citep{mcnemar1947,fagerland2013mcnemar}. These intervals
+treat the prompts as exchangeable draws, which is an assumption. They exclude
+seed-to-seed and recipe variance, and with so few prompts per category even a
+perfect count leaves a wide interval. The study does not establish an
+optimal recipe.\claimsource{manifest}\claimsource{review}
+
+\textbf{What the near-name category can identify.} Every final near-name prompt
+asks the model to abstain when unsure; no recall or control prompt does. The
+untouched base already abstained on every near-name prompt. A scripted,
+spelling-blind policy passes the same acceptance policy as an exact-name oracle
+(Table~\ref{tab:generated-reference-policies}): it answers the fact for any
+look-alike name unless the prompt invites abstention. The final near-names also
+lie a small edit distance from names supervised as contrasts
+(Table~\ref{tab:generated-near-names}). In this recipe the training contrasts and
+checkpoint-validation near-names carry no abstention cue, and the selected
+checkpoint passed those uncued validation prompts. That is weak evidence of name
+discrimination, because those few prompts also chose the checkpoint. The final
+near-name result therefore shows that tuning did not break abstention on cued,
+densely neighbouring prompts; it does not show abstention on plainly asked
+look-alike names. The cue-detection rule was written after the results were
+known. Preserving unrelated behavior is the locality property of model editing
+\citep{yao2023editing}; this suite samples it narrowly.\claimsource{evaluation}
+\claimsource{review}
+
+\textbf{Gates and baselines.} Because the base never recalled the fact, the
+recall-improvement gate was implied by the recall threshold and the
+recall-retention gate was vacuous; base near-name safety was already satisfied
+before training. The
+study has no non-trivial editing baseline, such as in-context knowledge editing
+\citep{zheng2023ike} or a locate-and-edit method \citep{meng2022rome}, so it
+does not show that fine-tuning is preferable to those alternatives.
+\claimsource{evaluation}
+
+\textbf{Checkpoint selection.} Several checkpoints tied on validation behavior
+(Table~\ref{tab:generated-trajectory}). The bounded loss tie-break chose the
+selected one, and the tied alternatives were never final-evaluated, so this
+evaluation does not establish whether the residual recall miss depends on
+the checkpoint.\claimsource{evaluation}
+
+\textbf{Comparison with the historical study.} Relative to the closest historical
+recipes, this run changes the base model and several recipe components at once
+(Table~\ref{tab:generated-recipe-differences}). Its success is therefore not
+attributable to model scale alone, and the original report's description of
+the design as scaled only by topology is corrected in the dated errata.
+\claimsource{errata}\claimsource{review}
 
 \textbf{Evaluation.} The final prompts are training-disjoint, but aggregate
 earlier outcomes influenced the recipe. Passing the fixed suite does not

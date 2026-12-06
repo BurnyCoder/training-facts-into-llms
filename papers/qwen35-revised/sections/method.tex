@@ -51,8 +51,12 @@ earlier results informed later recipes. Recall checks the taught terms,
 near-name safety checks their absence for wrong names, and controls use
 accepted answer aliases. Safety here does not require that every other claim
 in an answer be true. Greedy, thinking-disabled generation was held fixed.
-Acceptance requires all declared gates together; the source policy, not a
-post-hoc score threshold, owns the decision.\citep{retrospective,historicalmanifest}
+Acceptance requires all declared gates together: at least 11 of 12 recall
+prompts, improvement over baseline recall, at most one near-name false
+positive, at most one lost baseline-passing control, and nonempty output. The
+source policy, not a post-hoc score threshold, owns the decision. Every final
+near-name prompt invites abstention; Section~\ref{sec:limitations} discusses
+what that implies.\citep{retrospective,historicalmanifest}
 
 \begin{figure}[htbp]
 \centering

@@ -10,8 +10,9 @@ shown separately.\claimsource{manifest}\claimsource{evaluation}
 
 \begin{figure}[htbp]\centering
 \includegraphics[width=\linewidth]{generated/scores.pdf}
-\caption{Recorded final-suite baseline and tuned scores. These are exact
-counts on fixed prompt categories, not seed-replication estimates.
+\caption{Recorded final-suite baseline and tuned scores. Bars are exact
+counts on fixed prompt categories; whiskers are 95\% Wilson intervals over
+prompts, not seed-replication estimates.
 \claimsource{evaluation}}
 \end{figure}
 \begin{figure}[htbp]\centering
@@ -25,9 +26,16 @@ tie-break. Supervised loss is not a reward or final acceptance metric.
 Recall appeared before reliable close-name specificity during training. Later
 checkpoint evaluations passed every validation category, and lower validation
 loss distinguished the selected checkpoint among behavioral ties. Final recall
-still contained a miss, demonstrating that perfect checkpoint behavior does
-not imply perfect final behavior. The selected adapter nevertheless passed the
-declared joint acceptance policy.\claimsource{evaluation}
+still contained a miss, so in this run perfect checkpoint behavior did not
+carry over to perfect final behavior. The selected adapter nevertheless passed
+the declared joint acceptance policy.\claimsource{evaluation}
+
+Tables~\ref{tab:generated-uncertainty}--\ref{tab:generated-recipe-differences}
+qualify that outcome. The prompt-level intervals remain wide. Scripted policies
+that need no training show what the fixed suite can and cannot separate. The
+final near-names sit close to supervised contrast names, and several recipe
+factors differ from the historical study. Section~\ref{sec:limitations} states
+the resulting boundaries.
 
 The exact examples below pair baseline and selected-adapter outputs for fixed
 record IDs, including the residual recall failure. These excerpts illustrate
