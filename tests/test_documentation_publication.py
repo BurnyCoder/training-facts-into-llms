@@ -249,6 +249,7 @@ def test_reviewed_remote_contract_matches_original_publication_receipts():
     (
         ("audit-2026-10-29", "1ca0008dee5ffcae69decc8712ef66127c6226746ef5fb3ff8002338ac581681"),
         ("audit-2026-12-05", "c221ba7aec9796204b4f3a69f73bbdd4b1e5c891222b2ee1898baa0f12ea18ec"),
+        ("audit-2026-12-06", "fab4cfcc29866f07d1c1007b5ae6ff0007e5e923bcd9665d52685cd28dac4953"),
     ),
 )
 def test_admitted_documentation_receipt_binds_sources_and_preserved_objects(edition, digest):
